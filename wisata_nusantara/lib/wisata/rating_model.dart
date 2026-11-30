@@ -1,8 +1,9 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Rating {
   final String uid;
+  final String displayName;
+  final String? photoURL;
   final int rating;
   final String ulasan;
   final DateTime createdAt;
@@ -10,6 +11,8 @@ class Rating {
 
   Rating({
     required this.uid,
+    this.displayName = '',
+    this.photoURL,
     required this.rating,
     required this.ulasan,
     required this.createdAt,
@@ -21,8 +24,13 @@ class Rating {
     String uid,
     Map<String, dynamic> data,
   ) {
+    final rawName = (data['displayName'] as String?)?.trim() ?? '';
+    final rawPhoto = (data['photoURL'] as String?)?.trim() ?? '';
+
     return Rating(
       uid: uid,
+      displayName: rawName,
+      photoURL: rawPhoto.isEmpty ? null : rawPhoto,
       rating: (data['rating'] as num?)?.toInt() ?? 0,
       ulasan: data['ulasan'] ?? '',
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ??
@@ -36,10 +44,60 @@ class Rating {
   Map<String, dynamic> toMap() {
     return {
       'uid': uid,
+      'displayName': displayName,
+      'photoURL': photoURL,
       'rating': rating,
       'ulasan': ulasan,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
+    };
+  }
+}
+
+class RatingReply {
+  final String id;
+  final String uid;
+  final String displayName;
+  final String? photoURL;
+  final String balasan;
+  final DateTime createdAt;
+
+  RatingReply({
+    required this.id,
+    required this.uid,
+    this.displayName = '',
+    this.photoURL,
+    required this.balasan,
+    required this.createdAt,
+  });
+
+  // Mengubah data Firestore menjadi objek RatingReply
+  factory RatingReply.fromFirestore(
+    String id,
+    Map<String, dynamic> data,
+  ) {
+    final rawName = (data['displayName'] as String?)?.trim() ?? '';
+    final rawPhoto = (data['photoURL'] as String?)?.trim() ?? '';
+
+    return RatingReply(
+      id: id,
+      uid: (data['uid'] as String?) ?? '',
+      displayName: rawName,
+      photoURL: rawPhoto.isEmpty ? null : rawPhoto,
+      balasan: (data['balasan'] as String?) ?? '',
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ??
+          DateTime.now(),
+    );
+  }
+
+  // Mengubah objek RatingReply menjadi data untuk Firestore
+  Map<String, dynamic> toMap() {
+    return {
+      'uid': uid,
+      'displayName': displayName,
+      'photoURL': photoURL,
+      'balasan': balasan,
+      'createdAt': Timestamp.fromDate(createdAt),
     };
   }
 }

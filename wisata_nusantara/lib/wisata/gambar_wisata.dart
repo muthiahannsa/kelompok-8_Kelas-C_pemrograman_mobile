@@ -20,7 +20,7 @@ Widget gambarWisata(String src, {double? height, BoxFit fit = BoxFit.cover}) {
         height: height,
         width: double.infinity,
         fit: fit,
-        errorBuilder: (_, __, ___) => fallback,
+        errorBuilder: (_, _, _) => fallback,
       );
     } catch (_) {
       return fallback;
@@ -32,6 +32,6 @@ Widget gambarWisata(String src, {double? height, BoxFit fit = BoxFit.cover}) {
     height: height,
     width: double.infinity,
     fit: fit,
-    errorBuilder: (_, __, ___) => fallback,
+    errorBuilder: (_, _, _) => fallback,
   );
 }
