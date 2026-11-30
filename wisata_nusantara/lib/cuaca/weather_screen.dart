@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/auth_provider.dart';
 import '../notifications/notification_service.dart';
@@ -10,6 +9,7 @@ import '../wisata/edit_wisata_screen.dart';
 import '../wisata/kategori.dart';
 import '../wisata/rating_provider.dart';
 import '../wisata/rating_widget.dart';
+import '../wisata/route_navigation_screen.dart';
 import '../wisata/wisata_model.dart';
 import '../wisata/wisata_provider.dart';
 import '../wisata/wisata_widgets.dart';
@@ -84,43 +84,13 @@ class _WeatherScreenState extends State<WeatherScreen> {
     }
   }
 
-  Future<void> _mulaiNavigasi() async {
-    final geoUri = Uri.parse(
-      'geo:${widget.lat},${widget.lon}?q=${widget.lat},${widget.lon}(${Uri.encodeComponent(widget.nama)})',
+  void _mulaiNavigasi(Wisata wisataObj) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RouteNavigationScreen(wisata: wisataObj),
+      ),
     );
-    final webUri = Uri.https('www.google.com', '/maps/search/', {
-      'api': '1',
-      'query': '${widget.lat},${widget.lon}',
-    });
-
-    try {
-      final launchedGeo = await launchUrl(
-        geoUri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (launchedGeo) return;
-
-      final launchedWeb = await launchUrl(
-        webUri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!launchedWeb && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Tidak dapat membuka aplikasi peta.'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gagal membuka navigasi peta.'),
-          backgroundColor: AppColors.danger,
-        ),
-      );
-    }
   }
 
   Future<void> _bukaUlasanSheet() async {
@@ -526,7 +496,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                       child: SizedBox(
                         height: 50,
                         child: ElevatedButton.icon(
-                          onPressed: _mulaiNavigasi,
+                          onPressed: () => _mulaiNavigasi(wisataObj),
                           icon: const Icon(Icons.navigation_rounded, size: 19),
                           label: const Text('Mulai Navigasi'),
                         ),

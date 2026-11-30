@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../theme/app_theme.dart';
+import 'location_service.dart';
 
 /// Halaman pemilih lokasi. Mengembalikan [LatLng] lewat Navigator.pop.
 ///
@@ -34,6 +35,8 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   LatLng? _picked;
+  LatLng? _userLocation;
+  bool _isLocating = false;
   bool _isSearching = false;
   String? _searchError;
   List<_PlaceResult> _results = [];
@@ -114,6 +117,30 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
     _mapController.move(result.point, 15);
   }
 
+  Future<void> _goToUserLocation() async {
+    setState(() => _isLocating = true);
+    final result = await LocationService.getCurrentLocation();
+    if (!mounted) return;
+    setState(() => _isLocating = false);
+
+    if (!result.isSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.errorMessage ?? 'Lokasi tidak tersedia.'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
+    }
+
+    final pos = result.position!;
+    setState(() {
+      _userLocation = pos;
+      _picked ??= pos;
+    });
+    _mapController.move(pos, 15.5);
+  }
+
   @override
   Widget build(BuildContext context) {
     final picked = _picked;
@@ -139,20 +166,34 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.example.wisata_nusantara',
               ),
-              if (picked != null)
+              if (picked != null || _userLocation != null)
                 MarkerLayer(
                   markers: [
-                    Marker(
-                      point: picked,
-                      width: 52,
-                      height: 52,
-                      alignment: Alignment.topCenter,
-                      child: const Icon(
-                        Icons.location_on_rounded,
-                        size: 52,
-                        color: AppColors.danger,
+                    if (_userLocation != null)
+                      Marker(
+                        point: _userLocation!,
+                        width: 24,
+                        height: 24,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.blue.shade600,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                          ),
+                        ),
                       ),
-                    ),
+                    if (picked != null)
+                      Marker(
+                        point: picked,
+                        width: 52,
+                        height: 52,
+                        alignment: Alignment.topCenter,
+                        child: const Icon(
+                          Icons.location_on_rounded,
+                          size: 52,
+                          color: AppColors.danger,
+                        ),
+                      ),
                   ],
                 ),
             ],
@@ -247,6 +288,26 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                     ),
                   ),
               ],
+            ),
+          ),
+
+          // Tombol Lokasi Saya
+          Positioned(
+            right: 14,
+            bottom: 195,
+            child: FloatingActionButton.small(
+              heroTag: 'picker_user_location',
+              backgroundColor: Colors.white,
+              foregroundColor: AppColors.accent,
+              tooltip: 'Lokasi saya',
+              onPressed: _isLocating ? null : _goToUserLocation,
+              child: _isLocating
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location_rounded),
             ),
           ),
 
