@@ -3,14 +3,16 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../auth/auth_provider.dart';
 import '../theme/app_theme.dart';
-import 'gambar_wisata.dart';
 import 'kategori.dart';
+import 'map_picker_screen.dart';
 import 'wisata_model.dart';
 import 'wisata_provider.dart';
+import 'wisata_widgets.dart';
 
 class EditWisataScreen extends StatefulWidget {
   final Wisata wisata;
@@ -35,7 +37,7 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
   late final TextEditingController _lonController;
   late String _selectedKategori;
 
-  Uint8List? _fotoBytes; // foto baru yang dipilih dari galeri
+  Uint8List? _fotoBytes;
   bool _isSaving = false;
 
   @override
@@ -59,13 +61,22 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
     super.dispose();
   }
 
+  void _snack(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppColors.danger : null,
+      ),
+    );
+  }
+
   Future<void> _pilihFoto() async {
     try {
       final file = await _picker.pickImage(
         source: ImageSource.gallery,
         maxWidth: 1024,
         maxHeight: 1024,
-        imageQuality: 70, // kecilkan ukuran agar muat di Firestore
+        imageQuality: 70,
       );
       if (file == null) return;
 
@@ -74,68 +85,25 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
       setState(() => _fotoBytes = bytes);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal memilih foto: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _snack('Gagal memilih foto: $e', isError: true);
     }
   }
 
-  void _openGoogleMapsHelp() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Row(
-          children: [
-            Icon(Icons.map_rounded, color: AppColors.teal),
-            SizedBox(width: 8),
-            Text(
-              'Ambil Koordinat',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ],
-        ),
-        content: const SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Cara mendapatkan koordinat dari Google Maps:',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              SizedBox(height: 12),
-              Text('1. Buka Google Maps di browser atau aplikasi'),
-              SizedBox(height: 4),
-              Text('2. Cari lokasi wisata yang diinginkan'),
-              SizedBox(height: 4),
-              Text('3. Klik kanan pada titik lokasi (di browser)\n    atau tekan lama (di HP)'),
-              SizedBox(height: 4),
-              Text('4. Koordinat akan muncul (Latitude, Longitude)'),
-              SizedBox(height: 4),
-              Text('5. Salin dan tempel ke kolom Latitude & Longitude'),
-              SizedBox(height: 16),
-              Text(
-                'Contoh format:\nLatitude: -7.6079\nLongitude: 110.2038',
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Mengerti'),
-          ),
-        ],
-      ),
+  Future<void> _pilihDiPeta() async {
+    final lat = double.tryParse(_latController.text.trim());
+    final lon = double.tryParse(_lonController.text.trim());
+    final initial = (lat != null && lon != null) ? LatLng(lat, lon) : null;
+
+    final hasil = await Navigator.push<LatLng>(
+      context,
+      MaterialPageRoute(builder: (_) => MapPickerScreen(initial: initial)),
     );
+
+    if (hasil == null || !mounted) return;
+    setState(() {
+      _latController.text = hasil.latitude.toStringAsFixed(6);
+      _lonController.text = hasil.longitude.toStringAsFixed(6);
+    });
   }
 
   Future<void> _simpanPerubahan() async {
@@ -150,27 +118,16 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
         latitude > 90 ||
         longitude < -180 ||
         longitude > 180) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Latitude atau longitude tidak valid.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _snack('Latitude atau longitude tidak valid.', isError: true);
       return;
     }
 
-    // Foto baru diubah ke base64; jika tidak ada foto baru, pakai yang lama
     final gambar = _fotoBytes != null
         ? 'data:image/jpeg;base64,${base64Encode(_fotoBytes!)}'
         : widget.wisata.gambarUrl;
 
     if (gambar.length > _maksUkuranGambar) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Foto terlalu besar, pilih foto lain.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _snack('Foto terlalu besar, pilih foto lain.', isError: true);
       return;
     }
 
@@ -192,25 +149,13 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
       await context.read<WisataProvider>().updateWisata(updatedWisata);
 
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Destinasi wisata berhasil diperbarui.'),
-          backgroundColor: Colors.green,
-        ),
-      );
-
+      _snack('Destinasi wisata berhasil diperbarui.');
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Gagal memperbarui wisata: ${e.toString().replaceFirst('Exception: ', '')}',
-          ),
-          backgroundColor: Colors.red,
-        ),
+      _snack(
+        'Gagal memperbarui wisata: ${e.toString().replaceFirst('Exception: ', '')}',
+        isError: true,
       );
     } finally {
       if (mounted) {
@@ -235,187 +180,177 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
       );
     }
 
+    final adaFoto = _fotoBytes != null || widget.wisata.gambarUrl.isNotEmpty;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Edit Destinasi Wisata',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Edit Destinasi')),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.edge,
+            8,
+            AppSpacing.edge,
+            32,
+          ),
           children: [
-            // Preview foto (foto baru, atau foto lama jika belum diganti)
-            Container(
-              height: 180,
-              margin: const EdgeInsets.only(bottom: 8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                color: Colors.grey[200],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: _fotoBytes != null
-                  ? Image.memory(
-                      _fotoBytes!,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                    )
-                  : gambarWisata(widget.wisata.gambarUrl, height: 180),
-            ),
-
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: _isSaving ? null : _pilihFoto,
-                icon: const Icon(Icons.photo_library_outlined, size: 18),
-                label: Text(
-                  (_fotoBytes != null || widget.wisata.gambarUrl.isNotEmpty)
-                      ? 'Ganti Foto'
-                      : 'Pilih Foto dari Galeri',
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            const Text(
-              'Informasi Destinasi',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            _buildTextField(
-              controller: _namaController,
-              label: 'Nama Wisata',
-              hint: 'Contoh: Pantai Losari',
-              icon: Icons.place_outlined,
-            ),
-
-            const SizedBox(height: 16),
-
-            _buildTextField(
-              controller: _provinsiController,
-              label: 'Provinsi',
-              hint: 'Contoh: Sulawesi Selatan',
-              icon: Icons.location_on_outlined,
-            ),
-
-            const SizedBox(height: 16),
-
-            // Dropdown Kategori
-            DropdownButtonFormField<String>(
-              initialValue: _selectedKategori,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: 'Kategori',
-                prefixIcon: const Icon(Icons.category_outlined),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              items: [
-                for (final kategori in KategoriWisata.semua)
-                  DropdownMenuItem(
-                    value: kategori,
-                    child: Text(kategori),
+            _EditFormCard(
+              title: 'Foto Destinasi',
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.panel),
+                  child: SizedBox(
+                    height: 180,
+                    child: _fotoBytes != null
+                        ? Image.memory(_fotoBytes!, fit: BoxFit.cover)
+                        : WisataImage(
+                            url: widget.wisata.gambarUrl,
+                            kategori: _selectedKategori,
+                          ),
                   ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _isSaving ? null : _pilihFoto,
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(
+                    adaFoto ? 'Ganti foto' : 'Pilih foto dari galeri',
+                  ),
+                ),
               ],
-              onChanged: (val) {
-                if (val != null) {
-                  setState(() => _selectedKategori = val);
-                }
-              },
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.section),
 
-            _buildTextField(
-              controller: _deskripsiController,
-              label: 'Deskripsi Wisata',
-              hint: 'Masukkan deskripsi destinasi wisata',
-              icon: Icons.description_outlined,
-              maxLines: 4,
-            ),
-
-            const SizedBox(height: 24),
-
-            const Text(
-              'Koordinat Lokasi',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            // Tombol bantuan Google Maps
-            OutlinedButton.icon(
-              onPressed: _openGoogleMapsHelp,
-              icon: const Icon(Icons.map_outlined),
-              label: const Text('Cara Ambil Koordinat dari Google Maps'),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            _EditFormCard(
+              title: 'Informasi Destinasi',
+              children: [
+                _buildTextField(
+                  controller: _namaController,
+                  hint: 'Nama wisata, mis. Pantai Losari',
+                  icon: Icons.place_outlined,
+                  label: 'Nama Wisata',
                 ),
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            _buildTextField(
-              controller: _latController,
-              label: 'Latitude',
-              hint: 'Contoh: -5.1477',
-              icon: Icons.my_location,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-                signed: true,
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            _buildTextField(
-              controller: _lonController,
-              label: 'Longitude',
-              hint: 'Contoh: 119.4327',
-              icon: Icons.explore_outlined,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-                signed: true,
-              ),
-            ),
-
-            const SizedBox(height: 28),
-
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                onPressed: _isSaving ? null : _simpanPerubahan,
-                icon: _isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
+                const SizedBox(height: 12),
+                _buildTextField(
+                  controller: _provinsiController,
+                  hint: 'Provinsi, mis. Sulawesi Selatan',
+                  icon: Icons.map_outlined,
+                  label: 'Provinsi',
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedKategori,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    hintText: 'Kategori',
+                    fillColor: AppColors.background,
+                    prefixIcon: Icon(Icons.category_outlined),
+                  ),
+                  items: [
+                    for (final k in KategoriWisata.semua)
+                      DropdownMenuItem(
+                        value: k,
+                        child: Row(
+                          children: [
+                            Icon(
+                              KategoriWisata.ikon(k),
+                              size: 18,
+                              color: AppColors.ink,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(k),
+                          ],
                         ),
-                      )
-                    : const Icon(Icons.save),
-                label: Text(
-                  _isSaving ? 'Menyimpan...' : 'Simpan Perubahan',
+                      ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setState(() => _selectedKategori = val);
+                  },
                 ),
-              ),
+                const SizedBox(height: 12),
+                _buildTextField(
+                  controller: _deskripsiController,
+                  hint: 'Deskripsi destinasi wisata',
+                  icon: Icons.description_outlined,
+                  label: 'Deskripsi',
+                  maxLines: 4,
+                ),
+              ],
+            ),
+
+            const SizedBox(height: AppSpacing.section),
+
+            _EditFormCard(
+              title: 'Lokasi di Peta',
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _isSaving ? null : _pilihDiPeta,
+                  icon: const Icon(Icons.map_rounded),
+                  label: const Text('Ubah lokasi di peta'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildTextField(
+                        controller: _latController,
+                        hint: 'Latitude',
+                        icon: Icons.north_rounded,
+                        label: 'Latitude',
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                          signed: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildTextField(
+                        controller: _lonController,
+                        hint: 'Longitude',
+                        icon: Icons.east_rounded,
+                        label: 'Longitude',
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                          signed: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          decoration: const BoxDecoration(
+            color: AppColors.background,
+            border: Border(top: BorderSide(color: AppColors.line)),
+          ),
+          child: SizedBox(
+            height: 54,
+            child: ElevatedButton.icon(
+              onPressed: _isSaving ? null : _simpanPerubahan,
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.save_rounded),
+              label: Text(
+                _isSaving ? 'Menyimpan...' : 'Simpan Perubahan',
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -434,26 +369,60 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
       maxLines: maxLines,
       keyboardType: keyboardType,
       decoration: InputDecoration(
-        labelText: label,
         hintText: hint,
-        prefixIcon: Icon(icon),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        fillColor: AppColors.background,
+        prefixIcon: maxLines > 1
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: 56),
+                child: Icon(icon),
+              )
+            : Icon(icon),
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
           return '$label wajib diisi';
         }
-
         if (label == 'Latitude' || label == 'Longitude') {
           if (double.tryParse(value.trim()) == null) {
-            return 'Masukkan angka yang valid';
+            return 'Angka tidak valid';
           }
         }
-
         return null;
       },
+    );
+  }
+}
+
+class _EditFormCard extends StatelessWidget {
+  const _EditFormCard({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadii.cardSmall),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 14),
+          ...children,
+        ],
+      ),
     );
   }
 }

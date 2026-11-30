@@ -150,7 +150,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                       child: const Icon(
                         Icons.location_on_rounded,
                         size: 52,
-                        color: AppColors.coral,
+                        color: AppColors.danger,
                       ),
                     ),
                   ],
@@ -233,7 +233,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                             dense: true,
                             leading: const Icon(
                               Icons.place_outlined,
-                              color: AppColors.teal,
+                              color: AppColors.accent,
                             ),
                             title: Text(
                               item.name,
@@ -278,7 +278,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                         const Icon(
                           Icons.my_location_rounded,
                           size: 18,
-                          color: AppColors.teal,
+                          color: AppColors.accent,
                         ),
                         const SizedBox(width: 8),
                         Expanded(

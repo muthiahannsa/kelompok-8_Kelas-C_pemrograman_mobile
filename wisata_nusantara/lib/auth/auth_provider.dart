@@ -148,6 +148,31 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  // UBAH NAMA PENGGUNA (Firebase Auth displayName)
+  Future<String?> ubahNama(String namaBaru) async {
+    final cleanName = InputSanitizer.sanitizeName(namaBaru);
+    if (cleanName.isEmpty) return 'Nama tidak boleh kosong.';
+    if (cleanName.length < 2) return 'Nama minimal 2 karakter.';
+    if (cleanName.length > 30) return 'Nama maksimal 30 karakter.';
+
+    final current = _auth.currentUser;
+    if (current == null) {
+      return 'Sesi login berakhir. Silakan masuk kembali.';
+    }
+
+    try {
+      await current.updateDisplayName(cleanName);
+      await current.reload();
+      _user = _auth.currentUser;
+      notifyListeners();
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return e.message ?? 'Gagal mengubah nama.';
+    } catch (_) {
+      return 'Gagal mengubah nama. Periksa koneksi internetmu.';
+    }
+  }
+
   // LOGOUT
   Future<void> logout() async {
     await _auth.signOut();
