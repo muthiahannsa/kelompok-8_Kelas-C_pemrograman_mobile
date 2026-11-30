@@ -5,6 +5,7 @@ import 'firebase_options.dart';
 import 'auth/auth_provider.dart';
 import 'auth/auth_wrapper.dart';
 import 'notifications/notification_service.dart';
+import 'trip/trip_provider.dart';
 import 'wisata/wisata_provider.dart';
 import 'theme/app_theme.dart';
 import 'cuaca/weather_service.dart';
@@ -44,6 +45,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => WisataProvider()),
         ChangeNotifierProvider(create: (_) => WeatherService()),
         ChangeNotifierProvider(create: (_) => RatingProvider()),
+        ChangeNotifierProvider(create: (_) => TripProvider()),
       ],
       child: MaterialApp(
         navigatorKey: rootNavigatorKey,

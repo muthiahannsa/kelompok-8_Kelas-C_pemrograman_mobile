@@ -270,10 +270,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: _BerandaHeader(
                         userName: userName,
                         totalDestinasi: provider.daftarWisata.length,
-                        onTapEditName: () => showEditNameSheet(context),
                         onTapNotif: _bukaNotifikasi,
                         searchController: _searchController,
                         onSearchChanged: provider.searchWisata,
+                        onTapSearch: widget.onOpenSearch,
                         onTapFilter: () => _pilihProvinsi(provider),
                         hasActiveFilter: hasProv,
                       ),
@@ -476,20 +476,20 @@ class _BerandaHeader extends StatelessWidget {
   const _BerandaHeader({
     required this.userName,
     required this.totalDestinasi,
-    required this.onTapEditName,
     required this.onTapNotif,
     required this.searchController,
     required this.onSearchChanged,
+    this.onTapSearch,
     required this.onTapFilter,
     required this.hasActiveFilter,
   });
 
   final String userName;
   final int totalDestinasi;
-  final VoidCallback onTapEditName;
   final VoidCallback onTapNotif;
   final TextEditingController searchController;
   final ValueChanged<String> onSearchChanged;
+  final VoidCallback? onTapSearch;
   final VoidCallback onTapFilter;
   final bool hasActiveFilter;
 
@@ -507,82 +507,78 @@ class _BerandaHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top bar: avatar + pil sapaan kaca + notifikasi kaca
+          // Top bar: avatar + pil sapaan kaca di kiri, notifikasi kaca di kanan atas
           Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.accent.withValues(alpha: 0.16),
-                  border: Border.all(
-                    color: AppColors.accent.withValues(alpha: 0.45),
-                    width: 1.4,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  userName[0].toUpperCase(),
-                  style: textTheme.titleMedium?.copyWith(
-                    color: AppColors.accent,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                    child: Material(
-                      color: Colors.white.withValues(alpha: 0.06),
-                      shape: StadiumBorder(
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.13),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.accent.withValues(alpha: 0.16),
+                        border: Border.all(
+                          color: AppColors.accent.withValues(alpha: 0.45),
+                          width: 1.4,
                         ),
                       ),
-                      child: InkWell(
-                        customBorder: const StadiumBorder(),
-                        onTap: onTapEditName,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.explore_rounded,
-                                size: 15,
-                                color: AppColors.accent,
+                      alignment: Alignment.center,
+                      child: Text(
+                        userName[0].toUpperCase(),
+                        style: textTheme.titleMedium?.copyWith(
+                          color: AppColors.accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                          child: Material(
+                            color: Colors.white.withValues(alpha: 0.06),
+                            shape: StadiumBorder(
+                              side: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.13),
                               ),
-                              const SizedBox(width: 7),
-                              Flexible(
-                                child: Text(
-                                  'Halo, $userName',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.labelLarge?.copyWith(
-                                    fontSize: 13,
-                                    color: AppColors.ink,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.explore_rounded,
+                                    size: 15,
+                                    color: AppColors.accent,
                                   ),
-                                ),
+                                  const SizedBox(width: 7),
+                                  Flexible(
+                                    child: Text(
+                                      'Halo, $userName',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.labelLarge?.copyWith(
+                                        fontSize: 13,
+                                        color: AppColors.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 6),
-                              const Icon(
-                                Icons.edit_rounded,
-                                size: 13,
-                                color: AppColors.muted,
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
               const SizedBox(width: 8),
@@ -664,6 +660,7 @@ class _BerandaHeader extends StatelessWidget {
             onChanged: onSearchChanged,
             onFilterTap: onTapFilter,
             hasActiveFilter: hasActiveFilter,
+            onTap: onTapSearch,
           ),
         ],
       ),

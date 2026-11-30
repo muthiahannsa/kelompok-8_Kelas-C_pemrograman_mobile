@@ -666,6 +666,8 @@ class SearchPillField extends StatelessWidget {
     this.hasActiveFilter = false,
     this.withShadow = true,
     this.hintText = 'Cari destinasi wisata...',
+    this.onTap,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
@@ -674,6 +676,8 @@ class SearchPillField extends StatelessWidget {
   final bool hasActiveFilter;
   final bool withShadow;
   final String hintText;
+  final VoidCallback? onTap;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -702,6 +706,9 @@ class SearchPillField extends StatelessWidget {
                 child: TextField(
                   controller: controller,
                   onChanged: onChanged,
+                  autofocus: autofocus,
+                  readOnly: onTap != null,
+                  onTap: onTap,
                   textInputAction: TextInputAction.search,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: AppColors.ink,
