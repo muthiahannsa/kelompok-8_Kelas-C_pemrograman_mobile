@@ -296,7 +296,7 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
                     child: Row(
                       children: [
                         Icon(KategoriWisata.ikon(k),
-                            size: 18, color: AppColors.teal),
+                            size: 18, color: AppColors.accent),
                         const SizedBox(width: 10),
                         Text(k),
                       ],
@@ -331,8 +331,8 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
               onPressed: _isSaving ? null : _pilihDiPeta,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
-                foregroundColor: AppColors.teal,
-                side: const BorderSide(color: AppColors.teal, width: 1.4),
+                foregroundColor: AppColors.accent,
+                side: const BorderSide(color: AppColors.accent, width: 1.4),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -363,7 +363,7 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
               child: SwitchListTile(
                 value: _populer,
                 onChanged: (v) => setState(() => _populer = v),
-                activeThumbColor: AppColors.teal,
+                activeThumbColor: AppColors.accent,
                 title: const Text(
                   'Tampilkan di Rekomendasi',
                   style: TextStyle(fontWeight: FontWeight.w700),
@@ -420,8 +420,8 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
           onPressed: _isSaving ? null : _pilihFoto,
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
-            foregroundColor: AppColors.teal,
-            side: const BorderSide(color: AppColors.teal, width: 1.4),
+            foregroundColor: AppColors.accent,
+            side: const BorderSide(color: AppColors.accent, width: 1.4),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),

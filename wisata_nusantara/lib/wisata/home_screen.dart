@@ -2,19 +2,25 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../auth/auth_provider.dart';
 import '../notifications/notification_service.dart';
 import '../theme/app_theme.dart';
 import 'add_wisata_screen.dart';
+import 'edit_wisata_screen.dart';
 import 'kategori.dart';
 import 'wisata_model.dart';
 import 'wisata_provider.dart';
 import 'wisata_widgets.dart';
 
+/// Halaman Beranda: header gradasi teal bergelombang dengan foto kanan,
+/// sapaan & edit nama, pencarian pil, kategori, carousel pilihan, dan grid.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onOpenSearch});
+
+  final VoidCallback? onOpenSearch;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -22,7 +28,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
-  bool _onlyFavorites = false;
 
   @override
   void dispose() {
@@ -30,99 +35,25 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  // ---------------------------------------------------------------- helpers
-
-  void _snack(String message, {bool isError = false}) {
+  void _snack(String msg, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade600 : null,
+        content: Text(msg),
+        backgroundColor: isError ? AppColors.danger : null,
       ),
     );
   }
 
-  String _displayName(String? email) {
-    if (email == null || email.isEmpty) return 'Traveler';
-    final local = email.split('@').first;
-    if (local.isEmpty) return 'Traveler';
-    return local[0].toUpperCase() + local.substring(1);
-  }
-
-  /// Rekomendasi: destinasi yang ditandai "populer" oleh admin (maksimal 6).
-  /// Bila belum ada yang ditandai, diambil dari seluruh destinasi. Urutan
-  /// diacak dengan seed tanggal sehingga berganti tiap hari tapi stabil di
-  /// hari yang sama.
   List<Wisata> _recommendations(List<Wisata> all) {
     var pool = all.where((w) => w.populer).toList();
     if (pool.isEmpty) pool = List<Wisata>.of(all);
     if (pool.isEmpty) return [];
 
     pool.sort((a, b) => a.id.compareTo(b.id));
-
     final now = DateTime.now();
     final dayOfYear = now.difference(DateTime(now.year, 1, 1)).inDays;
     pool.shuffle(Random(now.year * 1000 + dayOfYear));
-
     return pool.take(6).toList();
-  }
-
-  void _bukaEdit(Wisata wisata) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => AddWisataScreen(wisata: wisata)),
-    );
-  }
-
-  Future<void> _pilihProvinsi(WisataProvider provider) async {
-    final terpilih = provider.selectedProvinsi;
-
-    final hasil = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      builder: (sheetContext) {
-        final daftar = provider.daftarProvinsi;
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.6,
-            ),
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text(
-                    'Pilih Provinsi',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                ListTile(
-                  title: const Text('Semua Provinsi'),
-                  trailing: (terpilih == null || terpilih.isEmpty)
-                      ? const Icon(Icons.check_rounded, color: AppColors.teal)
-                      : null,
-                  onTap: () => Navigator.pop(sheetContext, ''),
-                ),
-                for (final provinsi in daftar)
-                  ListTile(
-                    title: Text(provinsi),
-                    trailing: terpilih == provinsi
-                        ? const Icon(Icons.check_rounded, color: AppColors.teal)
-                        : null,
-                    onTap: () => Navigator.pop(sheetContext, provinsi),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-
-    if (hasil == null) return; // ditutup tanpa memilih
-    provider.filterByProvinsi(hasil.isEmpty ? null : hasil);
   }
 
   Future<void> _toggleFavorite(WisataProvider provider, String id) async {
@@ -134,697 +65,719 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _confirmDelete(WisataProvider provider, Wisata wisata) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
-          'Hapus destinasi?',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        content: Text('"${wisata.nama}" akan dihapus permanen dari database.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _pilihProvinsi(WisataProvider provider) async {
+    final terpilih = provider.selectedProvinsi;
 
-    if (confirmed != true || !mounted) return;
-
-    try {
-      await provider.deleteWisata(wisata.id);
-      if (!mounted) return;
-      _snack('Destinasi berhasil dihapus.');
-    } catch (e) {
-      if (!mounted) return;
-      _snack(e.toString().replaceFirst('Exception: ', ''), isError: true);
-    }
-  }
-
-  void _resetAll(WisataProvider provider) {
-    _searchController.clear();
-    setState(() => _onlyFavorites = false);
-    provider.resetFilter();
-  }
-
-  Future<void> _salinFcmToken() async {
-    final token = NotificationService().fcmToken;
-    if (token == null || token.isEmpty) {
-      _snack('FCM Token belum tersedia di perangkat ini.', isError: true);
-      return;
-    }
-    await Clipboard.setData(ClipboardData(text: token));
-    if (!mounted) return;
-    _snack('FCM Token berhasil disalin.');
-  }
-
-  Future<void> _bukaRiwayatNotifikasi() async {
-    final isAdmin = context.read<AuthProvider>().isAdmin;
-    final notifService = NotificationService();
-    notifService.markAllAsRead();
-
-    await showModalBottomSheet<void>(
+    final hasil = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      builder: (sheetContext) {
+      backgroundColor: AppColors.surface,
+      builder: (sheetCtx) {
+        final daftar = provider.daftarProvinsi;
         return SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.72,
+              maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.6,
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Notifikasi',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      if (isAdmin) ...[
-                        TextButton.icon(
-                          onPressed: _salinFcmToken,
-                          icon: const Icon(Icons.copy_rounded, size: 16),
-                          label: const Text('Salin Token'),
-                        ),
-                        FilledButton.tonalIcon(
-                          onPressed: () => notifService.showTestNotification(),
-                          icon: const Icon(
-                            Icons.notifications_active_outlined,
-                            size: 16,
-                          ),
-                          label: const Text('Uji Notif'),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Flexible(
-                    child: ValueListenableBuilder<List<AppNotification>>(
-                      valueListenable: notifService.historyNotifier,
-                      builder: (context, items, _) {
-                        if (items.isEmpty) {
-                          return const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 32),
-                            child: Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.notifications_none_rounded,
-                                    size: 44,
-                                    color: AppColors.muted,
-                                  ),
-                                  SizedBox(height: 10),
-                                  Text(
-                                    'Belum ada notifikasi',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  SizedBox(height: 4),
-                                  Text(
-                                    'Push notification atau peringatan cuaca akan muncul di sini.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: AppColors.muted,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }
-
-                        return ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: items.length,
-                          separatorBuilder: (_, _) =>
-                              const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final item = items[index];
-                            return _NotificationTile(
-                              item: item,
-                              onTap: item.wisataId == null
-                                  ? null
-                                  : () {
-                                      Navigator.pop(sheetContext);
-                                      notifService.openWisataById(
-                                        item.wisataId,
-                                      );
-                                    },
-                            );
-                          },
-                        );
-                      },
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    'Pilih Provinsi',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
                     ),
                   ),
-                ],
-              ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.public_rounded),
+                  title: const Text('Semua Provinsi'),
+                  trailing: terpilih == null
+                      ? const Icon(Icons.check_rounded, color: AppColors.accent)
+                      : null,
+                  onTap: () => Navigator.pop(sheetCtx, ''),
+                ),
+                for (final p in daftar)
+                  ListTile(
+                    leading: const Icon(Icons.place_outlined),
+                    title: Text(p),
+                    trailing: terpilih == p
+                        ? const Icon(
+                            Icons.check_rounded,
+                            color: AppColors.accent,
+                          )
+                        : null,
+                    onTap: () => Navigator.pop(sheetCtx, p),
+                  ),
+              ],
             ),
           ),
         );
       },
     );
+
+    if (hasil == null || !mounted) return;
+    provider.filterByProvinsi(hasil.isEmpty ? null : hasil);
   }
 
-  // ------------------------------------------------------------------ build
+  Future<void> _bukaNotifikasi() async {
+    final notif = NotificationService();
+    notif.markAllAsRead();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      builder: (sheetCtx) {
+        return ValueListenableBuilder<List<AppNotification>>(
+          valueListenable: notif.historyNotifier,
+          builder: (_, riwayat, _) {
+            return SafeArea(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.65,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Riwayat Notifikasi',
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                          ),
+                          if (riwayat.isNotEmpty)
+                            TextButton(
+                              onPressed: () =>
+                                  notif.historyNotifier.value = const [],
+                              child: const Text('Bersihkan'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (riwayat.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Text(
+                          'Belum ada notifikasi masuk.',
+                          style: TextStyle(color: AppColors.muted),
+                        ),
+                      )
+                    else
+                      Flexible(
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                          itemCount: riwayat.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          itemBuilder: (_, i) =>
+                              _NotificationTile(item: riwayat[i]),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final userName = displayUserName(auth.user);
+    final isAdmin = auth.isAdmin;
 
-    return Scaffold(
-      floatingActionButton: auth.isAdmin
-          ? FloatingActionButton.extended(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AddWisataScreen()),
-                );
-              },
-              icon: const Icon(Icons.add_rounded),
-              label: const Text(
-                'Tambah Wisata',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-            )
-          : null,
-      body: Consumer<WisataProvider>(
-        builder: (context, provider, child) {
-          final hasProvinceFilter = provider.selectedProvinsi != null &&
-              provider.selectedProvinsi!.isNotEmpty;
-          final hasCategoryFilter = provider.selectedKategori != null &&
-              provider.selectedKategori!.isNotEmpty;
-          final isFiltering = provider.searchQuery.isNotEmpty ||
-              hasProvinceFilter ||
-              hasCategoryFilter ||
-              _onlyFavorites;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final cardExtent = 204.0 + ((textScale - 1.0).clamp(0.0, 1.0) * 28.0);
 
-          var list = provider.filteredWisata;
-          if (_onlyFavorites) {
-            list = list.where((w) => provider.isFavorite(w.id)).toList();
-          }
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: Consumer<WisataProvider>(
+          builder: (context, provider, _) {
+            final list = provider.filteredWisata;
+            final recs = _recommendations(provider.daftarWisata);
+            final hasProv = provider.selectedProvinsi != null;
+            final hasCat = provider.selectedKategori != null;
+            final isFiltering =
+                provider.searchQuery.isNotEmpty || hasProv || hasCat;
 
-          final recommendations = _recommendations(provider.daftarWisata);
-          final showRecommendations = !isFiltering &&
-              !provider.isLoading &&
-              recommendations.isNotEmpty;
-
-          return CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(child: _buildHeader(auth, provider)),
-              SliverToBoxAdapter(
-                child: _buildFilterChips(
-                  provider,
-                  hasProvinceFilter,
-                  hasCategoryFilter,
-                ),
-              ),
-              if (showRecommendations) ...[
-                const SliverToBoxAdapter(
-                  child: _SectionTitle(
-                    title: 'Rekomendasi untuk kamu',
-                    trailing: 'Pilihan hari ini',
-                  ),
-                ),
+            return CustomScrollView(
+              slivers: [
                 SliverToBoxAdapter(
-                  child: RecommendationCarousel(
-                    items: recommendations,
-                    isFavorite: provider.isFavorite,
-                    onToggleFavorite: (w) => _toggleFavorite(provider, w.id),
+                  child: _BerandaHeader(
+                    userName: userName,
+                    onTapEditName: () => showEditNameSheet(context),
+                    onTapNotif: _bukaNotifikasi,
+                    searchController: _searchController,
+                    onSearchChanged: provider.searchWisata,
+                    onTapFilter: () => _pilihProvinsi(provider),
+                    hasActiveFilter: hasProv,
                   ),
                 ),
-              ],
-              SliverToBoxAdapter(
-                child: _SectionTitle(
-                  title: _onlyFavorites ? 'Favoritmu' : 'Jelajahi Destinasi',
-                  trailing: provider.isLoading ? null : '${list.length} tempat',
-                ),
-              ),
-              ..._buildListSlivers(auth, provider, list, isFiltering),
-              const SliverToBoxAdapter(child: SizedBox(height: 110)),
-            ],
-          );
-        },
-      ),
-    );
-  }
 
-  // ----------------------------------------------------------------- header
-
-  Widget _buildHeader(AuthProvider auth, WisataProvider provider) {
-    final name = _displayName(auth.user?.email);
-
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: AppColors.heroGradient,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 22,
-                    backgroundColor: Colors.white.withValues(alpha: 0.22),
-                    child: Text(
-                      name[0],
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
+                // Chip kategori pil
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 68,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.edge,
+                        vertical: 12,
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Halo, $name 👋',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                          ),
+                        AppFilterChip(
+                          label: 'Semua',
+                          selected: !hasCat && !hasProv,
+                          onTap: () {
+                            _searchController.clear();
+                            provider.searchWisata('');
+                            provider.filterByKategori(null);
+                            provider.filterByProvinsi(null);
+                          },
                         ),
-                        const SizedBox(height: 3),
-                        if (auth.isAdmin)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.coral,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Text(
-                              'PENGELOLA',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                          )
-                        else
-                          Text(
-                            'Pengunjung',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.8),
-                              fontSize: 12.5,
+                        for (final k in KategoriWisata.untukFilter) ...[
+                          const SizedBox(width: 8),
+                          AppFilterChip(
+                            label: k,
+                            selected: provider.selectedKategori == k,
+                            onTap: () => provider.filterByKategori(
+                              provider.selectedKategori == k ? null : k,
                             ),
                           ),
+                        ],
                       ],
                     ),
                   ),
-                  ValueListenableBuilder<List<AppNotification>>(
-                    valueListenable: NotificationService().historyNotifier,
-                    builder: (context, items, _) {
-                      final unread = items.where((e) => !e.isRead).length;
-                      return IconButton.filledTonal(
-                        tooltip: 'Notifikasi',
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
-                          foregroundColor: Colors.white,
-                        ),
-                        icon: Badge(
-                          isLabelVisible: unread > 0,
-                          child: const Icon(Icons.notifications_outlined),
-                        ),
-                        onPressed: _bukaRiwayatNotifikasi,
-                      );
-                    },
+                ),
+
+                // Carousel "Destinasi Pilihan"
+                if (!isFiltering && recs.isNotEmpty) ...[
+                  const SliverToBoxAdapter(
+                    child: SectionHeader(title: 'Destinasi Pilihan'),
                   ),
-                  const SizedBox(width: 8),
-                  IconButton.filledTonal(
-                    tooltip: 'Logout',
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.2),
-                      foregroundColor: Colors.white,
+                  const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                  SliverToBoxAdapter(
+                    child: RecommendationCarousel(
+                      items: recs,
+                      isFavorite: provider.isFavorite,
+                      onToggleFavorite: (id) => _toggleFavorite(provider, id),
+                      onEdit: isAdmin
+                          ? (w) => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => EditWisataScreen(wisata: w),
+                                ),
+                              )
+                          : null,
+                      onDelete: isAdmin
+                          ? (w) => confirmAndDeleteWisata(context, provider, w)
+                          : null,
                     ),
-                    icon: const Icon(Icons.logout_rounded),
-                    onPressed: () => context.read<AuthProvider>().logout(),
+                  ),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.section + 6),
                   ),
                 ],
-              ),
-              const SizedBox(height: 22),
-              const Text(
-                'Mau jelajah ke\nmana hari ini?',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  height: 1.15,
-                  letterSpacing: -0.4,
+
+                // Bagian "Jelajahi Destinasi" + "Lihat semua"
+                SliverToBoxAdapter(
+                  child: SectionHeader(
+                    title: 'Jelajahi Destinasi',
+                    actionLabel: widget.onOpenSearch != null
+                        ? 'Lihat semua'
+                        : null,
+                    onAction: widget.onOpenSearch,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              TextField(
-                controller: _searchController,
-                onChanged: provider.searchWisata,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Cari pantai, gunung, candi...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _searchController.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Hapus pencarian',
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () {
-                            _searchController.clear();
-                            provider.searchWisata('');
-                          },
-                        ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
 
-  // ---------------------------------------------------------- filter chips
+                if (provider.isLoading)
+                  const SliverToBoxAdapter(child: WisataGridSkeleton())
+                else if (list.isEmpty)
+                  SliverToBoxAdapter(
+                    child: EmptyState(
+                      icon: Icons.explore_off_rounded,
+                      title: 'Destinasi tidak ditemukan',
+                      subtitle: isFiltering
+                          ? 'Coba kata kunci, kategori, atau provinsi lain.'
+                          : 'Belum ada destinasi wisata tersimpan.',
+                      actionLabel: isFiltering ? 'Reset filter' : null,
+                      onAction: isFiltering
+                          ? () {
+                              _searchController.clear();
+                              provider.searchWisata('');
+                              provider.filterByKategori(null);
+                              provider.filterByProvinsi(null);
+                            }
+                          : null,
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.edge,
+                    ),
+                    sliver: SliverGrid(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: AppSpacing.card,
+                        crossAxisSpacing: AppSpacing.card,
+                        mainAxisExtent: cardExtent,
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, i) {
+                          final w = list[i];
+                          return WisataGridCard(
+                            wisata: w,
+                            isFavorite: provider.isFavorite(w.id),
+                            onToggleFavorite: () =>
+                                _toggleFavorite(provider, w.id),
+                            onEdit: isAdmin
+                                ? () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            EditWisataScreen(wisata: w),
+                                      ),
+                                    )
+                                : null,
+                            onDelete: isAdmin
+                                ? () => confirmAndDeleteWisata(
+                                      context,
+                                      provider,
+                                      w,
+                                    )
+                                : null,
+                          );
+                        },
+                        childCount: list.length,
+                      ),
+                    ),
+                  ),
 
-  Widget _buildFilterChips(
-    WisataProvider provider,
-    bool hasProvinceFilter,
-    bool hasCategoryFilter,
-  ) {
-    final kategoriTerpilih = provider.selectedKategori;
-
-    return SizedBox(
-      height: 62,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        children: [
-          _FilterChip(
-            label: 'Semua',
-            selected: !_onlyFavorites && !hasProvinceFilter && !hasCategoryFilter,
-            onTap: () => _resetAll(provider),
-          ),
-          for (final kategori in KategoriWisata.untukFilter) ...[
-            const SizedBox(width: 8),
-            _FilterChip(
-              label: kategori,
-              icon: KategoriWisata.ikon(kategori),
-              selected: kategoriTerpilih == kategori,
-              onTap: () => provider.filterByKategori(
-                kategoriTerpilih == kategori ? null : kategori,
-              ),
-            ),
-          ],
-          const SizedBox(width: 8),
-          _FilterChip(
-            label: hasProvinceFilter ? provider.selectedProvinsi! : 'Provinsi',
-            icon: Icons.map_outlined,
-            trailingIcon: Icons.keyboard_arrow_down_rounded,
-            selected: hasProvinceFilter,
-            onTap: () => _pilihProvinsi(provider),
-          ),
-          const SizedBox(width: 8),
-          _FilterChip(
-            label: 'Favorit',
-            icon: Icons.favorite_rounded,
-            iconColor: Colors.redAccent,
-            selected: _onlyFavorites,
-            onTap: () => setState(() => _onlyFavorites = !_onlyFavorites),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ------------------------------------------------------------------- list
-
-  List<Widget> _buildListSlivers(
-    AuthProvider auth,
-    WisataProvider provider,
-    List<Wisata> list,
-    bool isFiltering,
-  ) {
-    if (provider.isLoading) {
-      return [const SliverToBoxAdapter(child: WisataSkeleton())];
-    }
-
-    final error = provider.errorMessage;
-    if (error != null && error.isNotEmpty && provider.daftarWisata.isEmpty) {
-      return [
-        SliverToBoxAdapter(
-          child: EmptyState(
-            icon: Icons.cloud_off_rounded,
-            title: 'Oops, terjadi kendala',
-            subtitle: error,
-          ),
-        ),
-      ];
-    }
-
-    if (list.isEmpty) {
-      late final EmptyState empty;
-      if (_onlyFavorites) {
-        empty = const EmptyState(
-          icon: Icons.favorite_border_rounded,
-          title: 'Belum ada favorit',
-          subtitle: 'Ketuk ikon hati pada destinasi untuk menyimpannya di sini.',
-        );
-      } else if (isFiltering) {
-        empty = EmptyState(
-          icon: Icons.search_off_rounded,
-          title: 'Destinasi tidak ditemukan',
-          subtitle: 'Coba kata kunci atau provinsi yang lain.',
-          actionLabel: 'Reset filter',
-          onAction: () => _resetAll(provider),
-        );
-      } else {
-        empty = EmptyState(
-          icon: Icons.travel_explore_rounded,
-          title: 'Belum ada destinasi wisata',
-          subtitle: auth.isAdmin
-              ? 'Tekan tombol "Tambah Wisata" untuk menambahkan destinasi pertama.'
-              : 'Destinasi akan muncul di sini setelah pengelola menambahkannya.',
-        );
-      }
-      return [SliverToBoxAdapter(child: empty)];
-    }
-
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        sliver: SliverList.separated(
-          itemCount: list.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 14),
-          itemBuilder: (context, index) {
-            final wisata = list[index];
-            return WisataTile(
-              wisata: wisata,
-              isFavorite: provider.isFavorite(wisata.id),
-              onToggleFavorite: () => _toggleFavorite(provider, wisata.id),
-              // FR-09: tombol edit & hapus hanya untuk Admin
-              onEdit: auth.isAdmin ? () => _bukaEdit(wisata) : null,
-              onDelete:
-                  auth.isAdmin ? () => _confirmDelete(provider, wisata) : null,
+                const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              ],
             );
           },
         ),
-      ),
-    ];
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Widget pendukung (private)
-// ---------------------------------------------------------------------------
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, this.trailing});
-
-  final String title;
-  final String? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.2,
-              ),
-            ),
-          ),
-          if (trailing != null)
-            Text(
-              trailing!,
-              style: const TextStyle(
-                color: AppColors.muted,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-        ],
+        floatingActionButton: isAdmin
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: 84),
+                child: FloatingActionButton(
+                  tooltip: 'Tambah Destinasi',
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AddWisataScreen()),
+                  ),
+                  child: const Icon(Icons.add_rounded, size: 28),
+                ),
+              )
+            : null,
       ),
     );
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.icon,
-    this.iconColor = AppColors.teal,
-    this.trailingIcon,
+// ---------------------------------------------------------------------------
+// Header Beranda: gradasi teal, foto kanan memudar, gelombang bawah, doodle
+// ---------------------------------------------------------------------------
+
+class _BerandaHeader extends StatelessWidget {
+  const _BerandaHeader({
+    required this.userName,
+    required this.onTapEditName,
+    required this.onTapNotif,
+    required this.searchController,
+    required this.onSearchChanged,
+    required this.onTapFilter,
+    required this.hasActiveFilter,
   });
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final IconData? icon;
-  final Color iconColor;
-  final IconData? trailingIcon;
+  final String userName;
+  final VoidCallback onTapEditName;
+  final VoidCallback onTapNotif;
+  final TextEditingController searchController;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onTapFilter;
+  final bool hasActiveFilter;
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Colors.white : AppColors.ink;
+    final topPadding = MediaQuery.paddingOf(context).top;
+    final headerHeight = topPadding + 232;
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: ShapeDecoration(
-        color: selected ? AppColors.teal : Colors.white,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected ? AppColors.teal : AppColors.line,
+    return SizedBox(
+      height: headerHeight,
+      child: Stack(
+        children: [
+          // Latar gradasi teal + foto kanan + gelombang bawah
+          Positioned.fill(
+            child: ClipPath(
+              clipper: _HeaderWaveClipper(),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const DecoratedBox(
+                    decoration: BoxDecoration(gradient: AppColors.headerGradient),
+                  ),
+                  Positioned(
+                    right: -12,
+                    top: 0,
+                    bottom: 0,
+                    width: 245,
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (rect) => const LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [Colors.transparent, Colors.white],
+                        stops: [0.0, 0.55],
+                      ).createShader(rect),
+                      child: ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (rect) => const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Colors.white],
+                          stops: [0.05, 0.48],
+                        ).createShader(rect),
+                        child: Image.asset(
+                          'assets/images/header.jpg',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+
+          // Konten header
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.edge,
+              topPadding + 10,
+              AppSpacing.edge,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 16,
-                    color: selected ? Colors.white : iconColor,
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+                // Baris avatar + sapaan + edit nama + tombol notifikasi
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.8),
+                        color: Colors.white.withValues(alpha: 0.16),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        userName[0].toUpperCase(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: onTapEditName,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'Halo, $userName 👋',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Icon(
+                                    Icons.edit_rounded,
+                                    size: 15,
+                                    color: Colors.white,
+                                  ),
+                                ],
+                              ),
+                              const Text(
+                                'Selamat menjelajah Indonesia!',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedBuilder(
+                      animation: NotificationService().historyNotifier,
+                      builder: (_, _) {
+                        final hasUnread = NotificationService().unreadCount > 0;
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            GlassCircleButton(
+                              icon: Icons.notifications_none_rounded,
+                              tooltip: 'Notifikasi',
+                              onTap: onTapNotif,
+                            ),
+                            if (hasUnread)
+                              Positioned(
+                                right: 4,
+                                top: 4,
+                                child: Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.notifDot,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                 ),
-                if (trailingIcon != null) ...[
-                  const SizedBox(width: 2),
-                  Icon(trailingIcon, size: 18, color: fg),
-                ],
+
+                const SizedBox(height: 14),
+
+                // Judul "Wisata Nusantara" miring + hiasan doodle gunung & garis kuning
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(painter: _HeaderDoodlePainter()),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        'Wisata Nusantara',
+                        style: GoogleFonts.caveat(
+                          color: Colors.white,
+                          fontSize: 34,
+                          fontWeight: FontWeight.w700,
+                          fontStyle: FontStyle.italic,
+                          height: 1.05,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // Kolom pencarian pil putih
+                SearchPillField(
+                  controller: searchController,
+                  onChanged: onSearchChanged,
+                  onFilterTap: onTapFilter,
+                  hasActiveFilter: hasActiveFilter,
+                ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
+class _HeaderWaveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final w = size.width;
+    final h = size.height;
+    return Path()
+      ..lineTo(0, h - 24)
+      ..quadraticBezierTo(w * 0.25, h, w * 0.52, h - 18)
+      ..quadraticBezierTo(w * 0.78, h - 34, w, h - 14)
+      ..lineTo(w, 0)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _HeaderDoodlePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final yellowPaint = Paint()
+      ..color = AppColors.headerLine
+      ..strokeWidth = 3.0
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final whitePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.78)
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    // Garis bawah kuning melengkung
+    final underline = Path()
+      ..moveTo(6, size.height - 4)
+      ..quadraticBezierTo(95, size.height - 10, 195, size.height - 4);
+    canvas.drawPath(underline, yellowPaint);
+
+    // Garis gunung kecil di kanan judul
+    final mountain = Path()
+      ..moveTo(214, size.height - 18)
+      ..lineTo(226, size.height - 32)
+      ..lineTo(234, size.height - 23)
+      ..lineTo(242, size.height - 30)
+      ..lineTo(252, size.height - 18);
+    canvas.drawPath(mountain, whitePaint);
+
+    // Tiga garis kecil di kanan atas
+    canvas.drawLine(
+      Offset(258, size.height - 34),
+      Offset(264, size.height - 39),
+      yellowPaint..strokeWidth = 2.0,
+    );
+    canvas.drawLine(
+      Offset(263, size.height - 28),
+      Offset(271, size.height - 30),
+      yellowPaint,
+    );
+    canvas.drawLine(
+      Offset(262, size.height - 22),
+      Offset(269, size.height - 20),
+      yellowPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({required this.item, this.onTap});
+  const _NotificationTile({required this.item});
 
   final AppNotification item;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = switch (item.type) {
-      'cuaca' => (Icons.thunderstorm_outlined, Colors.orange.shade700),
-      'test' => (Icons.science_outlined, AppColors.teal),
-      _ => (Icons.notifications_active_outlined, AppColors.teal),
-    };
+    final t = item.timestamp;
+    final hh = t.hour.toString().padLeft(2, '0');
+    final mm = t.minute.toString().padLeft(2, '0');
 
-    final hh = item.timestamp.hour.toString().padLeft(2, '0');
-    final mm = item.timestamp.minute.toString().padLeft(2, '0');
-
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      leading: CircleAvatar(
-        backgroundColor: color.withValues(alpha: 0.12),
-        child: Icon(icon, color: color, size: 20),
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(AppRadii.panel),
+        border: Border.all(color: AppColors.line),
       ),
-      title: Text(
-        item.title,
-        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-      ),
-      subtitle: Text(
-        item.body,
-        style: const TextStyle(fontSize: 13),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '$hh:$mm',
-            style: const TextStyle(color: AppColors.muted, fontSize: 12),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: const BoxDecoration(
+              color: AppColors.accent,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.notifications_active_outlined,
+              color: Colors.white,
+              size: 19,
+            ),
           ),
-          if (onTap != null) ...[
-            const SizedBox(width: 4),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-          ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '$hh:$mm',
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  item.body,
+                  style: const TextStyle(
+                    color: AppColors.body,
+                    fontSize: 12.5,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
-      onTap: onTap,
     );
   }
 }
