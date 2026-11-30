@@ -1,6 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Rating {
+  /// ID dokumen Firestore (auto-generated). Berbeda dari [uid] pengguna.
+  final String id;
+
+  /// UID pengguna yang memberi rating (dari Firebase Auth).
   final String uid;
   final String displayName;
   final String? photoURL;
@@ -10,6 +14,7 @@ class Rating {
   final DateTime updatedAt;
 
   Rating({
+    required this.id,
     required this.uid,
     this.displayName = '',
     this.photoURL,
@@ -20,15 +25,17 @@ class Rating {
   });
 
   // Mengubah data Firestore menjadi objek Rating
+  // [docId] = ID dokumen Firestore (bisa auto-generated)
   factory Rating.fromFirestore(
-    String uid,
+    String docId,
     Map<String, dynamic> data,
   ) {
     final rawName = (data['displayName'] as String?)?.trim() ?? '';
     final rawPhoto = (data['photoURL'] as String?)?.trim() ?? '';
 
     return Rating(
-      uid: uid,
+      id: docId,
+      uid: (data['uid'] as String?) ?? docId,
       displayName: rawName,
       photoURL: rawPhoto.isEmpty ? null : rawPhoto,
       rating: (data['rating'] as num?)?.toInt() ?? 0,

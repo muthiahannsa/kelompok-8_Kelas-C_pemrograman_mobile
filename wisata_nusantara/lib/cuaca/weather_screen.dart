@@ -259,8 +259,10 @@ class _WeatherScreenState extends State<WeatherScreen> {
                               .textTheme
                               .displaySmall
                               ?.copyWith(
-                                fontSize: 26,
+                                fontFamily: 'CrimsonText',
+                                fontSize: 28,
                                 fontWeight: FontWeight.w700,
+                                letterSpacing: 0.0,
                                 color: AppColors.ink,
                               ),
                         ),

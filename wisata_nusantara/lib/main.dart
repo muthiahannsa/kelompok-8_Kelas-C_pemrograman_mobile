@@ -48,7 +48,7 @@ class MyApp extends StatelessWidget {
       child: MaterialApp(
         navigatorKey: rootNavigatorKey,
         scaffoldMessengerKey: rootScaffoldMessengerKey,
-        title: 'Wisata Nusantara',
+        title: 'NURA',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         home: const AuthWrapper(),

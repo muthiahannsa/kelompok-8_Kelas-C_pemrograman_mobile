@@ -11,9 +11,11 @@ class RatingProvider extends ChangeNotifier {
 
   String? _currentWisataId;
   List<Rating> _daftarRating = [];
-  final Map<String, List<RatingReply>> _repliesByRatingUid = {};
+
+  // Key: ratingId (doc ID Firestore) → replies
+  final Map<String, List<RatingReply>> _repliesByRatingId = {};
   final Set<String> _loadingRepliesFor = {};
-  final Map<String, String?> _replyErrorByRatingUid = {};
+  final Map<String, String?> _replyErrorByRatingId = {};
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -21,13 +23,13 @@ class RatingProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  List<RatingReply> repliesFor(String ratingUid) =>
-      _repliesByRatingUid[ratingUid] ?? const [];
+  List<RatingReply> repliesFor(String ratingId) =>
+      _repliesByRatingId[ratingId] ?? const [];
 
-  bool isLoadingReplies(String ratingUid) =>
-      _loadingRepliesFor.contains(ratingUid);
+  bool isLoadingReplies(String ratingId) =>
+      _loadingRepliesFor.contains(ratingId);
 
-  String? replyErrorFor(String ratingUid) => _replyErrorByRatingUid[ratingUid];
+  String? replyErrorFor(String ratingId) => _replyErrorByRatingId[ratingId];
 
   CollectionReference<Map<String, dynamic>> _ratingsCollection(
     String wisataId,
@@ -37,9 +39,9 @@ class RatingProvider extends ChangeNotifier {
 
   CollectionReference<Map<String, dynamic>> _repliesCollection(
     String wisataId,
-    String ratingUid,
+    String ratingId,
   ) {
-    return _ratingsCollection(wisataId).doc(ratingUid).collection('replies');
+    return _ratingsCollection(wisataId).doc(ratingId).collection('replies');
   }
 
   String _resolveDisplayName(User user) {
@@ -77,26 +79,24 @@ class RatingProvider extends ChangeNotifier {
   // Menghitung jumlah rating
   int get jumlahRating => _daftarRating.length;
 
-  // Mengambil rating milik pengguna yang sedang login
-  Rating? get ratingSaya {
+  /// Daftar seluruh ulasan milik pengguna yang sedang login.
+  List<Rating> get ratingsSaya {
     final uid = _auth.currentUser?.uid;
+    if (uid == null) return const [];
+    return _daftarRating.where((r) => r.uid == uid).toList();
+  }
 
-    if (uid == null) return null;
-
-    try {
-      return _daftarRating.firstWhere(
-        (rating) => rating.uid == uid,
-      );
-    } catch (_) {
-      return null;
-    }
+  /// Ulasan pertama milik pengguna (compat dengan kode lama).
+  Rating? get ratingSaya {
+    final list = ratingsSaya;
+    return list.isEmpty ? null : list.first;
   }
 
   Future<List<RatingReply>> _fetchReplies(
     String wisataId,
-    String ratingUid,
+    String ratingId,
   ) async {
-    final snapshot = await _repliesCollection(wisataId, ratingUid).get();
+    final snapshot = await _repliesCollection(wisataId, ratingId).get();
     final replies = snapshot.docs
         .map((doc) => RatingReply.fromFirestore(doc.id, doc.data()))
         .toList();
@@ -109,9 +109,9 @@ class RatingProvider extends ChangeNotifier {
     if (_currentWisataId != wisataId) {
       _currentWisataId = wisataId;
       _daftarRating = [];
-      _repliesByRatingUid.clear();
+      _repliesByRatingId.clear();
       _loadingRepliesFor.clear();
-      _replyErrorByRatingUid.clear();
+      _replyErrorByRatingId.clear();
     }
 
     _isLoading = true;
@@ -139,13 +139,13 @@ class RatingProvider extends ChangeNotifier {
       await Future.wait(
         ratings.map((item) async {
           try {
-            final replies = await _fetchReplies(wisataId, item.uid);
+            final replies = await _fetchReplies(wisataId, item.id);
             if (_currentWisataId != wisataId) return;
-            _repliesByRatingUid[item.uid] = replies;
-            _replyErrorByRatingUid.remove(item.uid);
+            _repliesByRatingId[item.id] = replies;
+            _replyErrorByRatingId.remove(item.id);
           } catch (e) {
             if (_currentWisataId != wisataId) return;
-            _replyErrorByRatingUid[item.uid] = 'Gagal memuat balasan: $e';
+            _replyErrorByRatingId[item.id] = 'Gagal memuat balasan: $e';
           }
         }),
       );
@@ -160,26 +160,27 @@ class RatingProvider extends ChangeNotifier {
     }
   }
 
-  // Mengambil ulang balasan untuk satu ulasan
-  Future<void> loadReplies(String wisataId, String ratingUid) async {
-    _loadingRepliesFor.add(ratingUid);
-    _replyErrorByRatingUid.remove(ratingUid);
+  // Mengambil ulang balasan untuk satu ulasan berdasarkan ratingId
+  Future<void> loadReplies(String wisataId, String ratingId) async {
+    _loadingRepliesFor.add(ratingId);
+    _replyErrorByRatingId.remove(ratingId);
     notifyListeners();
 
     try {
-      final replies = await _fetchReplies(wisataId, ratingUid);
+      final replies = await _fetchReplies(wisataId, ratingId);
       if (_currentWisataId != wisataId) return;
-      _repliesByRatingUid[ratingUid] = replies;
+      _repliesByRatingId[ratingId] = replies;
     } catch (e) {
       if (_currentWisataId != wisataId) return;
-      _replyErrorByRatingUid[ratingUid] = 'Gagal memuat balasan: $e';
+      _replyErrorByRatingId[ratingId] = 'Gagal memuat balasan: $e';
     } finally {
-      _loadingRepliesFor.remove(ratingUid);
+      _loadingRepliesFor.remove(ratingId);
       notifyListeners();
     }
   }
 
-  // Menambahkan atau memperbarui rating pengguna
+  /// Menambahkan ulasan baru. Setiap panggilan membuat dokumen baru
+  /// sehingga satu akun dapat memiliki banyak ulasan pada satu wisata.
   Future<void> submitRating({
     required String wisataId,
     required int rating,
@@ -199,27 +200,22 @@ class RatingProvider extends ChangeNotifier {
       throw Exception('Ulasan tidak boleh kosong.');
     }
 
-    final ratingRef = _ratingsCollection(wisataId).doc(user.uid);
-
     try {
-      final existingRating = await ratingRef.get();
       final now = DateTime.now();
 
       final data = Rating(
+        id: '', // akan diganti oleh Firestore
         uid: user.uid,
         displayName: _resolveDisplayName(user),
         photoURL: _resolvePhotoUrl(user),
         rating: rating,
         ulasan: ulasan.trim(),
-        createdAt: existingRating.exists
-            ? (existingRating.data()?['createdAt'] as Timestamp?)
-                    ?.toDate() ??
-                now
-            : now,
+        createdAt: now,
         updatedAt: now,
       );
 
-      await ratingRef.set(data.toMap());
+      // .add() selalu membuat dokumen baru dengan ID unik
+      await _ratingsCollection(wisataId).add(data.toMap());
 
       await loadRatings(wisataId);
     } catch (e) {
@@ -227,8 +223,58 @@ class RatingProvider extends ChangeNotifier {
     }
   }
 
-  // Menghapus rating pengguna sendiri
-  Future<void> deleteRating(String wisataId) async {
+  /// Mengedit ulasan yang sudah ada (berdasarkan ratingId dokumen).
+  Future<void> editRating({
+    required String wisataId,
+    required String ratingId,
+    required int rating,
+    required String ulasan,
+  }) async {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw Exception('Silakan login terlebih dahulu.');
+    }
+
+    if (rating < 1 || rating > 5) {
+      throw Exception('Rating harus antara 1 sampai 5.');
+    }
+
+    if (ulasan.trim().isEmpty) {
+      throw Exception('Ulasan tidak boleh kosong.');
+    }
+
+    try {
+      final docRef = _ratingsCollection(wisataId).doc(ratingId);
+      final existing = await docRef.get();
+      if (!existing.exists) {
+        throw Exception('Ulasan tidak ditemukan.');
+      }
+
+      final now = DateTime.now();
+      final createdAt =
+          (existing.data()?['createdAt'] as Timestamp?)?.toDate() ?? now;
+
+      final data = Rating(
+        id: ratingId,
+        uid: user.uid,
+        displayName: _resolveDisplayName(user),
+        photoURL: _resolvePhotoUrl(user),
+        rating: rating,
+        ulasan: ulasan.trim(),
+        createdAt: createdAt,
+        updatedAt: now,
+      );
+
+      await docRef.set(data.toMap());
+      await loadRatings(wisataId);
+    } catch (e) {
+      throw Exception('Gagal memperbarui rating: $e');
+    }
+  }
+
+  /// Menghapus ulasan milik pengguna sendiri berdasarkan ratingId.
+  Future<void> deleteRating(String wisataId, String ratingId) async {
     final user = _auth.currentUser;
 
     if (user == null) {
@@ -236,8 +282,8 @@ class RatingProvider extends ChangeNotifier {
     }
 
     try {
-      await _ratingsCollection(wisataId).doc(user.uid).delete();
-      _repliesByRatingUid.remove(user.uid);
+      await _ratingsCollection(wisataId).doc(ratingId).delete();
+      _repliesByRatingId.remove(ratingId);
 
       await loadRatings(wisataId);
     } catch (e) {
@@ -248,7 +294,7 @@ class RatingProvider extends ChangeNotifier {
   // Menambahkan balasan pada ulasan tertentu
   Future<void> submitReply({
     required String wisataId,
-    required String ratingUid,
+    required String ratingId,
     required String balasan,
   }) async {
     final user = _auth.currentUser;
@@ -272,8 +318,8 @@ class RatingProvider extends ChangeNotifier {
         createdAt: DateTime.now(),
       );
 
-      await _repliesCollection(wisataId, ratingUid).add(data.toMap());
-      await loadReplies(wisataId, ratingUid);
+      await _repliesCollection(wisataId, ratingId).add(data.toMap());
+      await loadReplies(wisataId, ratingId);
     } catch (e) {
       throw Exception('Gagal mengirim balasan: $e');
     }
@@ -282,7 +328,7 @@ class RatingProvider extends ChangeNotifier {
   // Menghapus balasan milik pengguna sendiri
   Future<void> deleteReply({
     required String wisataId,
-    required String ratingUid,
+    required String ratingId,
     required String replyId,
   }) async {
     final user = _auth.currentUser;
@@ -292,8 +338,8 @@ class RatingProvider extends ChangeNotifier {
     }
 
     try {
-      await _repliesCollection(wisataId, ratingUid).doc(replyId).delete();
-      await loadReplies(wisataId, ratingUid);
+      await _repliesCollection(wisataId, ratingId).doc(replyId).delete();
+      await loadReplies(wisataId, ratingId);
     } catch (e) {
       throw Exception('Gagal menghapus balasan: $e');
     }

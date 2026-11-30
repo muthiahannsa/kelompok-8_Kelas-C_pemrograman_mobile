@@ -75,6 +75,15 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/header.jpg
+    - assets/images/nura_logo.png
+
+  fonts:
+    - family: CrimsonText
+      fonts:
+        - asset: assets/fonts/CrimsonText-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/CrimsonText-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

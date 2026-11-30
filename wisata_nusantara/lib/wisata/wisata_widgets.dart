@@ -1310,7 +1310,12 @@ class _LargeWisataCard extends StatelessWidget {
                                   style: Theme.of(context)
                                       .textTheme
                                       .titleMedium
-                                      ?.copyWith(color: AppColors.ink),
+                                      ?.copyWith(
+                                        fontFamily: 'CrimsonText',
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.0,
+                                        color: AppColors.ink,
+                                      ),
                                 ),
                                 const SizedBox(height: 3),
                                 Row(
@@ -1491,7 +1496,12 @@ class WisataGridCard extends StatelessWidget {
                                 wisata.nama,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: textTheme.titleSmall,
+                                style: textTheme.titleSmall?.copyWith(
+                                  fontFamily: 'CrimsonText',
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.0,
+                                  color: AppColors.ink,
+                                ),
                               ),
                               const SizedBox(height: 3),
                               Row(

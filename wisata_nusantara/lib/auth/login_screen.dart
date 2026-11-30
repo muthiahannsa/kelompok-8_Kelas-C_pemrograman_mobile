@@ -97,8 +97,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: [
                       Center(
                         child: Container(
-                          width: 46,
-                          height: 46,
+                          width: 56,
+                          height: 56,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: AppColors.accent.withValues(alpha: 0.14),
@@ -106,35 +106,39 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: AppColors.accent.withValues(alpha: 0.42),
                             ),
                           ),
-                          child: const Icon(
-                            Icons.explore_rounded,
-                            size: 24,
-                            color: AppColors.accent,
+                          padding: const EdgeInsets.all(6),
+                          child: ClipOval(
+                            child: Image.asset(
+                              'assets/images/nura_logo.png',
+                              fit: BoxFit.contain,
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Wisata Nusantara',
+                        'NURA',
                         textAlign: TextAlign.center,
                         style: Theme.of(context)
                             .textTheme
                             .displaySmall
                             ?.copyWith(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.7,
-                              height: 1.15,
+                              fontSize: 36,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 4,
+                              height: 1.1,
                               color: AppColors.accent,
                             ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
-                        'Jelajahi keindahan nusantara dalam genggaman',
+                        'Nuansa Nusantara',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: AppColors.muted,
-                              fontSize: 12.5,
+                              fontSize: 12,
+                              letterSpacing: 1.5,
+                              fontWeight: FontWeight.w500,
                             ),
                       ),
                       const SizedBox(height: 16),

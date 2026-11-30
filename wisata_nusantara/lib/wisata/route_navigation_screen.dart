@@ -363,11 +363,13 @@ class _RouteNavigationScreenState extends State<RouteNavigationScreen> {
                       widget.wisata.nama,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.ink,
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontFamily: 'CrimsonText',
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.0,
+                            color: AppColors.ink,
+                          ),
                     ),
                     const SizedBox(height: 2),
                     Text(

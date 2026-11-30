@@ -105,6 +105,7 @@ void main() {
     test('memuat field lengkap dengan benar', () {
       final now = DateTime(2026, 1, 1);
       final data = {
+        'uid': 'uid-abc',
         'rating': 4,
         'ulasan': 'Bagus sekali!',
         'displayName': 'Budi',
@@ -112,7 +113,10 @@ void main() {
         'createdAt': null,
         'updatedAt': null,
       };
-      final r = Rating.fromFirestore('uid-abc', data);
+      final r = Rating.fromFirestore('doc-123', data);
+      // id = docId (auto-generated Firestore)
+      expect(r.id, 'doc-123');
+      // uid = field data['uid']
       expect(r.uid, 'uid-abc');
       expect(r.rating, 4);
       expect(r.ulasan, 'Bagus sekali!');
@@ -124,18 +128,35 @@ void main() {
 
     test('fallback untuk data lama tanpa displayName & photoURL', () {
       final data = {
+        'uid': 'uid-xyz',
         'rating': 3,
         'ulasan': 'Cukup bagus',
         'createdAt': null,
         'updatedAt': null,
       };
-      final r = Rating.fromFirestore('uid-xyz', data);
+      final r = Rating.fromFirestore('doc-xyz', data);
+      expect(r.id, 'doc-xyz');
+      expect(r.uid, 'uid-xyz');
       expect(r.displayName, '');
       expect(r.photoURL, isNull);
     });
 
+    test('fallback uid dari docId jika field uid tidak ada (data sangat lama)', () {
+      final data = {
+        'rating': 3,
+        'ulasan': 'Cukup bagus',
+        'createdAt': null,
+        'updatedAt': null,
+      };
+      // Data lama: tidak ada field uid, fallback ke docId
+      final r = Rating.fromFirestore('old-doc-id', data);
+      expect(r.id, 'old-doc-id');
+      expect(r.uid, 'old-doc-id');
+    });
+
     test('photoURL kosong dikonversi ke null', () {
       final data = {
+        'uid': 'uid-sari',
         'rating': 5,
         'ulasan': 'Luar biasa',
         'displayName': 'Sari',
@@ -143,13 +164,14 @@ void main() {
         'createdAt': null,
         'updatedAt': null,
       };
-      final r = Rating.fromFirestore('uid-sari', data);
+      final r = Rating.fromFirestore('doc-sari', data);
       expect(r.photoURL, isNull);
     });
 
     test('toMap menghasilkan field yang benar', () {
       final now = DateTime(2026, 6, 1);
       final r = Rating(
+        id: 'doc-andi',
         uid: 'u1',
         displayName: 'Andi',
         photoURL: null,
@@ -164,6 +186,8 @@ void main() {
       expect(map['rating'], 5);
       expect(map['ulasan'], 'Keren');
       expect(map.containsKey('createdAt'), isTrue);
+      // id tidak disimpan di toMap (Firestore mengelola docId sendiri)
+      expect(map.containsKey('id'), isFalse);
     });
   });
 
@@ -281,10 +305,11 @@ void main() {
       );
     }
 
-    testWidgets('menampilkan judul "Wisata Nusantara"', (tester) async {
+    testWidgets('menampilkan judul "NURA" dan tagline "Nuansa Nusantara"', (tester) async {
       await tester.pumpWidget(buildLoginScreen());
       await tester.pump();
-      expect(find.text('Wisata Nusantara'), findsAtLeast(1));
+      expect(find.text('NURA'), findsAtLeast(1));
+      expect(find.text('Nuansa Nusantara'), findsAtLeast(1));
     });
 
     testWidgets('menampilkan tab "Masuk" dan "Daftar"', (tester) async {
