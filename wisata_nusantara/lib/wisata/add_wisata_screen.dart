@@ -72,6 +72,8 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _namaController = TextEditingController();
+  final _provinsiController = TextEditingController();
+  final _provinsiFocusNode = FocusNode();
   final _deskripsiController = TextEditingController();
   final _latController = TextEditingController();
   final _lonController = TextEditingController();
@@ -79,7 +81,6 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
   final _picker = ImagePicker();
   Uint8List? _fotoBytes; // foto baru yang dipilih dari galeri
 
-  String? _provinsi;
   String _kategori = KategoriWisata.lainnya;
   bool _populer = false;
   bool _isSaving = false;
@@ -92,10 +93,10 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
     final w = widget.wisata;
     if (w != null) {
       _namaController.text = w.nama;
+      _provinsiController.text = w.provinsi;
       _deskripsiController.text = w.deskripsi;
       _latController.text = w.lat.toString();
       _lonController.text = w.lon.toString();
-      _provinsi = w.provinsi.isEmpty ? null : w.provinsi;
       _kategori = w.kategori;
       _populer = w.populer;
     }
@@ -104,6 +105,8 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
   @override
   void dispose() {
     _namaController.dispose();
+    _provinsiController.dispose();
+    _provinsiFocusNode.dispose();
     _deskripsiController.dispose();
     _latController.dispose();
     _lonController.dispose();
@@ -154,6 +157,14 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
     });
   }
 
+  String _normalisasiProvinsi(String input) {
+    final trimmed = input.trim();
+    for (final p in _daftarProvinsi) {
+      if (p.toLowerCase() == trimmed.toLowerCase()) return p;
+    }
+    return trimmed;
+  }
+
   Future<void> _simpan() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -186,7 +197,7 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
       final wisata = Wisata(
         id: widget.wisata?.id ?? '',
         nama: _namaController.text.trim(),
-        provinsi: _provinsi ?? '',
+        provinsi: _normalisasiProvinsi(_provinsiController.text),
         kategori: _kategori,
         deskripsi: _deskripsiController.text.trim(),
         gambarUrl: gambar,
@@ -237,13 +248,6 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
       );
     }
 
-    // Pastikan provinsi lama (bila tidak ada di daftar) tetap bisa dipilih
-    final itemsProvinsi = [
-      ..._daftarProvinsi,
-      if (_provinsi != null && !_daftarProvinsi.contains(_provinsi))
-        _provinsi!,
-    ];
-
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit Destinasi' : 'Tambah Destinasi'),
@@ -265,22 +269,7 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
                   (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: _provinsi,
-              isExpanded: true,
-              menuMaxHeight: 320,
-              decoration: const InputDecoration(
-                hintText: 'Pilih provinsi',
-                prefixIcon: Icon(Icons.map_outlined),
-              ),
-              items: [
-                for (final p in itemsProvinsi)
-                  DropdownMenuItem(value: p, child: Text(p)),
-              ],
-              onChanged: (v) => setState(() => _provinsi = v),
-              validator: (v) =>
-                  (v == null || v.isEmpty) ? 'Provinsi wajib dipilih' : null,
-            ),
+            _buildProvinsiField(),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _kategori,
@@ -396,6 +385,104 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildProvinsiField() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return RawAutocomplete<String>(
+          textEditingController: _provinsiController,
+          focusNode: _provinsiFocusNode,
+          optionsBuilder: (value) {
+            final query = value.text.trim().toLowerCase();
+            if (query.isEmpty) return _daftarProvinsi;
+            return _daftarProvinsi.where(
+              (p) => p.toLowerCase().contains(query),
+            );
+          },
+          onSelected: (_) => _provinsiFocusNode.unfocus(),
+          fieldViewBuilder: (
+            context,
+            controller,
+            focusNode,
+            onFieldSubmitted,
+          ) {
+            return ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) {
+                final hasText = value.text.isNotEmpty;
+                return TextFormField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => onFieldSubmitted(),
+                  decoration: InputDecoration(
+                    hintText: 'Pilih atau ketik provinsi',
+                    prefixIcon: const Icon(Icons.map_outlined),
+                    suffixIcon: hasText
+                        ? IconButton(
+                            tooltip: 'Hapus provinsi',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () {
+                              controller.clear();
+                              focusNode.requestFocus();
+                            },
+                          )
+                        : IconButton(
+                            tooltip: 'Tampilkan daftar provinsi',
+                            icon: const Icon(Icons.arrow_drop_down_rounded),
+                            onPressed: () => focusNode.requestFocus(),
+                          ),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Provinsi wajib diisi'
+                      : null,
+                );
+              },
+            );
+          },
+          optionsViewBuilder: (context, onSelected, options) {
+            return Align(
+              alignment: Alignment.topLeft,
+              child: Material(
+                elevation: 4,
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: 260,
+                    maxWidth: constraints.maxWidth,
+                  ),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    shrinkWrap: true,
+                    itemCount: options.length,
+                    separatorBuilder: (_, _) =>
+                        const Divider(height: 1, color: AppColors.line),
+                    itemBuilder: (context, index) {
+                      final option = options.elementAt(index);
+                      return ListTile(
+                        dense: true,
+                        title: Text(
+                          option,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                        onTap: () => onSelected(option),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
