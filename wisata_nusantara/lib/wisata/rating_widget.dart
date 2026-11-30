@@ -293,7 +293,7 @@ class _RatingWidgetState extends State<RatingWidget> {
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.2,
-                                  color: Colors.white,
+                                  color: AppColors.accentText,
                                 ),
                               )
                             : Text(
@@ -398,7 +398,7 @@ class _RatingWidgetState extends State<RatingWidget> {
                             child: Icon(
                               Icons.person_rounded,
                               size: 18,
-                              color: Colors.white,
+                              color: AppColors.accentText,
                             ),
                           ),
                           const SizedBox(width: 10),

@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../theme/app_theme.dart';
 import '../utils/input_sanitizer.dart';
+import '../wisata/wisata_widgets.dart';
 import 'auth_provider.dart';
 
-/// Halaman Login & Daftar: gradasi teal di atas dengan lengkungan,
-/// panel putih membulat, input pil, dan tombol aksen selebar layar.
+/// Halaman Login & Daftar: latar gelap atmosferik, judul Inter dua warna,
+/// panel kaca gelap membulat, input pil, dan tombol aksen neon pistachio.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -76,12 +77,11 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final isLoading = context.select<AuthProvider, bool>((a) => a.isLoading);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Stack(
-        children: [
-          const _TealHeroBackground(),
-          SafeArea(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: AmbientBackground(
+          child: SafeArea(
             child: Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
@@ -95,47 +95,63 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       Center(
-                        child: Text(
-                          'Wisata Nusantara',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.caveat(
-                            color: Colors.white,
-                            fontSize: 40,
-                            fontWeight: FontWeight.w700,
-                            fontStyle: FontStyle.italic,
-                            height: 1.05,
+                        child: Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.accent.withValues(alpha: 0.14),
+                            border: Border.all(
+                              color: AppColors.accent.withValues(alpha: 0.42),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.explore_rounded,
+                            size: 28,
+                            color: AppColors.accent,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Jelajahi keindahan nusantara dalam genggaman',
+                      const SizedBox(height: 16),
+                      RichText(
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.90),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 26),
-
-                      // Panel putih membulat
-                      Container(
-                        padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius:
-                              BorderRadius.circular(AppRadii.cardLarge),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.ink.withValues(alpha: 0.08),
-                              blurRadius: 24,
-                              offset: const Offset(0, 10),
+                        text: TextSpan(
+                          style: Theme.of(context)
+                              .textTheme
+                              .displaySmall
+                              ?.copyWith(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.8,
+                                height: 1.15,
+                                color: AppColors.ink,
+                              ),
+                          children: const [
+                            TextSpan(text: 'Jelajahi '),
+                            TextSpan(
+                              text: 'Wisata\nNusantara',
+                              style: TextStyle(color: AppColors.accent),
                             ),
                           ],
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Jelajahi keindahan nusantara dalam genggaman',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: AppColors.muted,
+                              fontSize: 13,
+                            ),
+                      ),
+                      const SizedBox(height: 26),
+
+                      // Panel kaca gelap membulat
+                      GlassCard(
+                        radius: AppRadii.cardLarge,
+                        padding: const EdgeInsets.all(22),
                         child: Form(
                           key: _formKey,
                           child: Column(
@@ -145,9 +161,10 @@ class _LoginScreenState extends State<LoginScreen> {
                               Container(
                                 padding: const EdgeInsets.all(4),
                                 decoration: BoxDecoration(
-                                  color: AppColors.background,
+                                  color: Colors.white.withValues(alpha: 0.05),
                                   borderRadius:
                                       BorderRadius.circular(AppRadii.pill),
+                                  border: Border.all(color: AppColors.line),
                                 ),
                                 child: Row(
                                   children: [
@@ -178,21 +195,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                 _isLoginMode
                                     ? 'Selamat datang kembali'
                                     : 'Buat akun baru',
-                                style: const TextStyle(
-                                  color: AppColors.ink,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium
+                                    ?.copyWith(fontSize: 20),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 _isLoginMode
                                     ? 'Masuk untuk mengakses destinasi favoritmu'
                                     : 'Daftar untuk mulai menjelajahi Indonesia',
-                                style: const TextStyle(
-                                  color: AppColors.muted,
-                                  fontSize: 13,
-                                ),
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
                               const SizedBox(height: 18),
 
@@ -203,19 +216,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                 textInputAction: TextInputAction.next,
                                 decoration: InputDecoration(
                                   hintText: 'Email',
-                                  fillColor: AppColors.background,
+                                  fillColor: AppColors.surfaceElevated,
                                   prefixIcon:
                                       const Icon(Icons.mail_outline_rounded),
                                   border: _pillBorder(Colors.transparent),
                                   enabledBorder: _pillBorder(AppColors.line),
                                   focusedBorder: _pillBorder(
                                     AppColors.accent,
-                                    width: 1.6,
+                                    width: 1.5,
                                   ),
                                   errorBorder: _pillBorder(AppColors.danger),
                                   focusedErrorBorder: _pillBorder(
                                     AppColors.danger,
-                                    width: 1.6,
+                                    width: 1.5,
                                   ),
                                 ),
                                 validator: (value) {
@@ -237,7 +250,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 onFieldSubmitted: (_) => _submit(),
                                 decoration: InputDecoration(
                                   hintText: 'Password',
-                                  fillColor: AppColors.background,
+                                  fillColor: AppColors.surfaceElevated,
                                   prefixIcon:
                                       const Icon(Icons.lock_outline_rounded),
                                   suffixIcon: IconButton(
@@ -258,12 +271,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                   enabledBorder: _pillBorder(AppColors.line),
                                   focusedBorder: _pillBorder(
                                     AppColors.accent,
-                                    width: 1.6,
+                                    width: 1.5,
                                   ),
                                   errorBorder: _pillBorder(AppColors.danger),
                                   focusedErrorBorder: _pillBorder(
                                     AppColors.danger,
-                                    width: 1.6,
+                                    width: 1.5,
                                   ),
                                 ),
                                 validator: (value) {
@@ -288,7 +301,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           height: 22,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2.2,
-                                            color: Colors.white,
+                                            color: AppColors.accentText,
                                           ),
                                         )
                                       : Text(
@@ -306,7 +319,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -344,52 +357,13 @@ class _ModeTab extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? Colors.white : AppColors.muted,
+              color: selected ? AppColors.accentText : AppColors.muted,
               fontSize: 14,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
       ),
     );
   }
-}
-
-/// Latar belakang gradasi teal di bagian atas dengan lengkungan halus.
-class _TealHeroBackground extends StatelessWidget {
-  const _TealHeroBackground();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 300,
-      width: double.infinity,
-      child: ClipPath(
-        clipper: _CurveBottomClipper(),
-        child: const DecoratedBox(
-          decoration: BoxDecoration(gradient: AppColors.headerGradient),
-        ),
-      ),
-    );
-  }
-}
-
-class _CurveBottomClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final path = Path()
-      ..lineTo(0, size.height - 44)
-      ..quadraticBezierTo(
-        size.width * 0.5,
-        size.height + 24,
-        size.width,
-        size.height - 44,
-      )
-      ..lineTo(size.width, 0)
-      ..close();
-    return path;
-  }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

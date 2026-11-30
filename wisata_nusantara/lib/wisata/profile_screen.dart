@@ -70,24 +70,21 @@ class ProfileScreen extends StatelessWidget {
     final isAdmin = auth.isAdmin;
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.edge,
-            14,
-            AppSpacing.edge,
-            120,
-          ),
-          children: [
-            const Text(
-              'Profil',
-              style: TextStyle(
-                color: AppColors.ink,
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-              ),
+      body: AmbientBackground(
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.edge,
+              14,
+              AppSpacing.edge,
+              120,
             ),
+            children: [
+              Text(
+                'Profil',
+                style: Theme.of(context).textTheme.displaySmall,
+              ),
             const SizedBox(height: 24),
 
             // Avatar inisial besar + nama (bisa diedit) + email + chip peran
@@ -105,9 +102,9 @@ class ProfileScreen extends StatelessWidget {
                     child: Text(
                       name[0].toUpperCase(),
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.accentText,
                         fontSize: 34,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -163,14 +160,18 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     decoration: ShapeDecoration(
                       color: isAdmin ? AppColors.accent : AppColors.surface,
-                      shape: const StadiumBorder(),
+                      shape: StadiumBorder(
+                        side: isAdmin
+                            ? BorderSide.none
+                            : const BorderSide(color: AppColors.line),
+                      ),
                     ),
                     child: Text(
                       isAdmin ? 'PENGELOLA (ADMIN)' : 'PENGUNJUNG',
                       style: TextStyle(
-                        color: isAdmin ? Colors.white : AppColors.ink,
+                        color: isAdmin ? AppColors.accentText : AppColors.ink,
                         fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: 0.6,
                       ),
                     ),
@@ -227,6 +228,7 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -271,7 +273,7 @@ class _PillInfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: const ShapeDecoration(
         color: AppColors.surface,
-        shape: StadiumBorder(),
+        shape: StadiumBorder(side: BorderSide(color: AppColors.line)),
       ),
       child: Row(
         children: [
@@ -326,7 +328,7 @@ class _PillActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.surface,
-      shape: const StadiumBorder(),
+      shape: const StadiumBorder(side: BorderSide(color: AppColors.line)),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,

@@ -342,7 +342,7 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: Colors.white,
+                        color: AppColors.accentText,
                       ),
                     )
                   : const Icon(Icons.save_rounded),

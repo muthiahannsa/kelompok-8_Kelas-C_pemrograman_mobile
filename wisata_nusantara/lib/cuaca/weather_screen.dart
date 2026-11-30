@@ -187,12 +187,12 @@ class _WeatherScreenState extends State<WeatherScreen> {
     final topPadding = MediaQuery.paddingOf(context).top;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: AppColors.background,
         body: Stack(
           children: [
-            // Foto destinasi penuh di belakang, memudar ke #F4F5EC
+            // Foto destinasi penuh di belakang, memudar ke dasar gelap
             Positioned(
               top: 0,
               left: 0,
@@ -221,7 +221,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                       ),
                     ),
                   ),
-                  // Gradien memudar ke #F4F5EC (28% -> 45% -> 56%)
+                  // Gradien memudar ke latar gelap #0B0E0A
                   Positioned.fill(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -244,6 +244,9 @@ class _WeatherScreenState extends State<WeatherScreen> {
 
             // Konten scrollable
             CustomScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
               slivers: [
                 SliverToBoxAdapter(
                   child: SizedBox(height: screenH * 0.36),
@@ -274,7 +277,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                               child: Text(
                                 kategori,
                                 style: const TextStyle(
-                                  color: Colors.white,
+                                  color: AppColors.accentText,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -424,8 +427,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
                     icon: Icons.arrow_back_ios_new_rounded,
                     tooltip: 'Kembali',
                     iconColor: AppColors.ink,
-                    fillColor: Colors.white.withValues(alpha: 0.78),
-                    borderColor: Colors.white.withValues(alpha: 0.90),
+                    fillColor: AppColors.surface.withValues(alpha: 0.72),
+                    borderColor: Colors.white.withValues(alpha: 0.20),
                     onTap: () => Navigator.pop(context),
                   ),
                   if (isAdmin)
@@ -487,8 +490,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
                         child: GlassCircleButton(
                           icon: Icons.more_horiz_rounded,
                           iconColor: AppColors.ink,
-                          fillColor: Colors.white.withValues(alpha: 0.78),
-                          borderColor: Colors.white.withValues(alpha: 0.90),
+                          fillColor: AppColors.surface.withValues(alpha: 0.72),
+                          borderColor: Colors.white.withValues(alpha: 0.20),
                           onTap: () {},
                         ),
                       ),
@@ -658,13 +661,9 @@ class _LightCoordBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassCard(
+      radius: AppRadii.panelSmall,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(AppRadii.panelSmall),
-        border: Border.all(color: AppColors.line),
-      ),
       child: Row(
         children: [
           Icon(icon, size: 17, color: AppColors.accent),
@@ -717,15 +716,13 @@ class _LightWeatherCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(AppRadii.panel),
-        border: Border.all(color: AppColors.line),
+      child: GlassCard(
+        radius: AppRadii.panel,
+        padding: const EdgeInsets.all(16),
+        child: _buildContent(),
       ),
-      child: _buildContent(),
     );
   }
 

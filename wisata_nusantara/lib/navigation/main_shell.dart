@@ -1,14 +1,18 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
+import '../auth/auth_provider.dart';
 import '../theme/app_theme.dart';
+import '../wisata/add_wisata_screen.dart';
 import '../wisata/favorites_screen.dart';
 import '../wisata/home_screen.dart';
 import '../wisata/profile_screen.dart';
 import '../wisata/search_screen.dart';
 
-/// Shell utama aplikasi: 4 tab + bottom navigation pil kaca putih melayang.
+/// Shell utama aplikasi: 4 tab + bottom navigation dock kaca gelap melayang.
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -21,11 +25,22 @@ class _MainShellState extends State<MainShell> {
 
   void _openTab(int index) {
     if (_currentIndex == index) return;
+    HapticFeedback.selectionClick();
     setState(() => _currentIndex = index);
+  }
+
+  void _openAddWisata() {
+    HapticFeedback.lightImpact();
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const AddWisataScreen()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isAdmin = context.watch<AuthProvider>().isAdmin;
+
     return Scaffold(
       extendBody: true,
       body: IndexedStack(
@@ -40,23 +55,26 @@ class _MainShellState extends State<MainShell> {
       bottomNavigationBar: _FloatingGlassNavBar(
         currentIndex: _currentIndex,
         onTap: _openTab,
+        onAddTap: isAdmin ? _openAddWisata : null,
       ),
     );
   }
 }
 
 // ---------------------------------------------------------------------------
-// Bottom navigation pil kaca putih melayang (sesuai beranda.html)
+// Bottom navigation dock kaca gelap + tombol neon lime tengah (Admin)
 // ---------------------------------------------------------------------------
 
 class _FloatingGlassNavBar extends StatelessWidget {
   const _FloatingGlassNavBar({
     required this.currentIndex,
     required this.onTap,
+    this.onAddTap,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
+  final VoidCallback? onAddTap;
 
   static const _items = [
     _NavItem(
@@ -86,96 +104,150 @@ class _FloatingGlassNavBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
         child: Container(
           height: 68,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(34),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.ink.withValues(alpha: 0.18),
-                blurRadius: 32,
-                offset: const Offset(0, 12),
+            borderRadius: BorderRadius.circular(36),
+            boxShadow: AppShadows.floating,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(36),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF141812).withValues(alpha: 0.86),
+                  borderRadius: BorderRadius.circular(36),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.13),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _DockItem(
+                      item: _items[0],
+                      selected: currentIndex == 0,
+                      onTap: () => onTap(0),
+                    ),
+                    _DockItem(
+                      item: _items[1],
+                      selected: currentIndex == 1,
+                      onTap: () => onTap(1),
+                    ),
+                    if (onAddTap != null)
+                      _CenterActionButton(onTap: onAddTap!),
+                    _DockItem(
+                      item: _items[2],
+                      selected: currentIndex == 2,
+                      onTap: () => onTap(2),
+                    ),
+                    _DockItem(
+                      item: _items[3],
+                      selected: currentIndex == 3,
+                      onTap: () => onTap(3),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockItem extends StatelessWidget {
+  const _DockItem({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(26),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            color: selected
+                ? AppColors.accent.withValues(alpha: 0.14)
+                : Colors.transparent,
+            border: selected
+                ? Border.all(
+                    color: AppColors.accent.withValues(alpha: 0.34),
+                    width: 1,
+                  )
+                : null,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                selected ? item.activeIcon : item.icon,
+                size: 21,
+                color: selected ? AppColors.accent : AppColors.muted,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                item.label,
+                style: TextStyle(
+                  color: selected ? AppColors.ink : AppColors.muted,
+                  fontSize: 10.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(34),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.72),
-                  borderRadius: BorderRadius.circular(34),
-                  border: Border.all(color: Colors.white, width: 1),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: List.generate(_items.length, (i) {
-                    final item = _items[i];
-                    final selected = i == currentIndex;
+        ),
+      ),
+    );
+  }
+}
 
-                    if (selected) {
-                      return Material(
-                        color: AppColors.accent,
-                        shape: const StadiumBorder(),
-                        child: InkWell(
-                          customBorder: const StadiumBorder(),
-                          onTap: () => onTap(i),
-                          child: SizedBox(
-                            height: 50,
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 18),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    item.activeIcon,
-                                    size: 20,
-                                    color: Colors.white,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    item.label,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }
+class _CenterActionButton extends StatelessWidget {
+  const _CenterActionButton({required this.onTap});
 
-                    return Tooltip(
-                      message: item.label,
-                      child: Material(
-                        color: AppColors.ink.withValues(alpha: 0.07),
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () => onTap(i),
-                          child: SizedBox(
-                            width: 50,
-                            height: 50,
-                            child: Icon(
-                              item.icon,
-                              size: 22,
-                              color: AppColors.ink,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-              ),
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Tambah Destinasi',
+      child: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: AppColors.accent,
+          shape: BoxShape.circle,
+          boxShadow: AppShadows.neonGlow,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: const Icon(
+              Icons.add_rounded,
+              size: 26,
+              color: AppColors.accentText,
             ),
           ),
         ),

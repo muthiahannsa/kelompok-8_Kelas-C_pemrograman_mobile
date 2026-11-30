@@ -345,7 +345,7 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
             const SizedBox(height: 18),
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppColors.line),
               ),
@@ -371,7 +371,7 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.2,
-                          color: Colors.white,
+                          color: AppColors.accentText,
                         ),
                       )
                     : const Icon(Icons.save_rounded),
@@ -448,7 +448,7 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
               alignment: Alignment.topLeft,
               child: Material(
                 elevation: 4,
-                color: Colors.white,
+                color: AppColors.surfaceElevated,
                 borderRadius: BorderRadius.circular(16),
                 clipBehavior: Clip.antiAlias,
                 child: ConstrainedBox(
