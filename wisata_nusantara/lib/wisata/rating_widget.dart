@@ -521,7 +521,7 @@ class _RatingWidgetState extends State<RatingWidget> {
                     : () => _submitReply(ratingUid),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.accent,
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppColors.accentText,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 8,
@@ -533,7 +533,7 @@ class _RatingWidgetState extends State<RatingWidget> {
                         height: 14,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: AppColors.accentText,
                         ),
                       )
                     : const Icon(Icons.send_rounded, size: 15),
@@ -822,7 +822,7 @@ class _RatingWidgetState extends State<RatingWidget> {
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.2,
-                                  color: Colors.white,
+                                  color: AppColors.accentText,
                                 ),
                               )
                             : Text(
@@ -946,7 +946,7 @@ class _ReviewerAvatar extends StatelessWidget {
           ? Text(
               initial,
               style: TextStyle(
-                color: Colors.white,
+                color: AppColors.accentText,
                 fontWeight: FontWeight.w800,
                 fontSize: radius * 0.85,
               ),
@@ -954,7 +954,7 @@ class _ReviewerAvatar extends StatelessWidget {
           : Icon(
               Icons.person_rounded,
               size: radius,
-              color: Colors.white,
+              color: AppColors.accentText,
             ),
     );
   }

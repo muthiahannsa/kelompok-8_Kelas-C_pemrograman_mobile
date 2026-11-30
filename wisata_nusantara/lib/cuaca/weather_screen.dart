@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../auth/auth_provider.dart';
 import '../notifications/notification_service.dart';
 import '../theme/app_theme.dart';
+import '../wisata/address_lookup.dart';
 import '../wisata/edit_wisata_screen.dart';
 import '../wisata/kategori.dart';
 import '../wisata/rating_provider.dart';
@@ -16,14 +17,16 @@ import '../wisata/wisata_widgets.dart';
 import 'weather_model.dart';
 import 'weather_service.dart';
 
-/// Layar Detail Wisata (mode terang): foto penuh di belakang memudar ke
-/// `#F4F5EC`, tombol kaca putih, koordinat & cuaca putih tembus, serta
-/// bar aksi putih menempel di bawah.
+/// Layar Profil Lokasi Wisata (bergaya Google Maps + dark glassmorphism):
+/// foto penuh memudar ke latar gelap, nama lokasi, rating, tipe lokasi, alamat,
+/// jam operasional, info cuaca real-time, serta daftar ulasan pengguna di bawah.
 class WeatherScreen extends StatefulWidget {
   final String wisataId;
   final String nama;
   final String provinsi;
   final String deskripsi;
+  final String alamat;
+  final String jamOperasional;
   final String gambarUrl;
   final double lat;
   final double lon;
@@ -36,6 +39,8 @@ class WeatherScreen extends StatefulWidget {
     required this.nama,
     required this.provinsi,
     required this.deskripsi,
+    this.alamat = '',
+    this.jamOperasional = '',
     required this.gambarUrl,
     required this.lat,
     required this.lon,
@@ -48,8 +53,11 @@ class WeatherScreen extends StatefulWidget {
 }
 
 class _WeatherScreenState extends State<WeatherScreen> {
+  final _ulasanKey = GlobalKey();
   bool _weatherWarned = false;
   bool _expandedDesc = false;
+  String? _resolvedAlamat;
+  bool _loadingAlamat = false;
 
   @override
   void initState() {
@@ -57,7 +65,28 @@ class _WeatherScreenState extends State<WeatherScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _loadWeather();
+      _loadAlamatJikaPerlu();
       context.read<RatingProvider>().loadRatings(widget.wisataId);
+    });
+  }
+
+  Future<void> _loadAlamatJikaPerlu() async {
+    final awal = widget.alamat.trim();
+    if (awal.isNotEmpty &&
+        awal.toLowerCase() != widget.provinsi.trim().toLowerCase()) {
+      return;
+    }
+
+    setState(() => _loadingAlamat = true);
+    final hasil = await AddressLookup.fromCoordinates(
+      lat: widget.lat,
+      lon: widget.lon,
+      fallbackProvinsi: widget.provinsi,
+    );
+    if (!mounted) return;
+    setState(() {
+      _resolvedAlamat = hasil;
+      _loadingAlamat = false;
     });
   }
 
@@ -93,43 +122,22 @@ class _WeatherScreenState extends State<WeatherScreen> {
     );
   }
 
-  Future<void> _bukaUlasanSheet() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: AppColors.surface,
-      builder: (sheetCtx) {
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.78,
-          minChildSize: 0.45,
-          maxChildSize: 0.94,
-          builder: (_, scrollController) {
-            return ListView(
-              controller: scrollController,
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.edge,
-                0,
-                AppSpacing.edge,
-                28,
-              ),
-              children: [
-                const Text(
-                  'Rating & Ulasan',
-                  style: TextStyle(
-                    color: AppColors.ink,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                RatingWidget(wisataId: widget.wisataId),
-              ],
-            );
-          },
-        );
-      },
+  Future<void> _scrollKeUlasan() async {
+    final target = _ulasanKey.currentContext;
+    if (target == null) return;
+    await Scrollable.ensureVisible(
+      target,
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeOutCubic,
+      alignment: 0.05,
+    );
+  }
+
+  Future<void> _salinAlamat(String teksAlamat) async {
+    await Clipboard.setData(ClipboardData(text: teksAlamat));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Alamat berhasil disalin.')),
     );
   }
 
@@ -147,22 +155,34 @@ class _WeatherScreenState extends State<WeatherScreen> {
       provinsi: widget.provinsi,
       kategori: kategori,
       deskripsi: widget.deskripsi,
+      alamat: widget.alamat,
+      jamOperasional: widget.jamOperasional,
       gambarUrl: widget.gambarUrl,
       lat: widget.lat,
       lon: widget.lon,
       populer: widget.populer,
     );
 
+    final teksAlamat = widget.alamat.trim().isNotEmpty &&
+            widget.alamat.trim().toLowerCase() !=
+                widget.provinsi.trim().toLowerCase()
+        ? widget.alamat.trim()
+        : (_resolvedAlamat ??
+            (_loadingAlamat ? 'Memuat detail alamat...' : widget.provinsi));
+    final teksJam = widget.jamOperasional.trim().isNotEmpty
+        ? widget.jamOperasional.trim()
+        : 'Buka setiap hari • 24 Jam';
+
     final screenH = MediaQuery.sizeOf(context).height;
     final topPadding = MediaQuery.paddingOf(context).top;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: AppColors.background,
         body: Stack(
           children: [
-            // Foto destinasi penuh di belakang, memudar ke #F4F5EC
+            // Foto destinasi penuh di belakang, memudar ke dasar gelap
             Positioned(
               top: 0,
               left: 0,
@@ -191,7 +211,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                       ),
                     ),
                   ),
-                  // Gradien memudar ke #F4F5EC (28% -> 45% -> 56%)
+                  // Gradien memudar ke latar gelap #0B0E0A
                   Positioned.fill(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -214,6 +234,9 @@ class _WeatherScreenState extends State<WeatherScreen> {
 
             // Konten scrollable
             CustomScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
               slivers: [
                 SliverToBoxAdapter(
                   child: SizedBox(height: screenH * 0.36),
@@ -229,137 +252,182 @@ class _WeatherScreenState extends State<WeatherScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Chip kategori + garis aksen + rating
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: const ShapeDecoration(
-                                color: AppColors.accent,
-                                shape: StadiumBorder(),
-                              ),
-                              child: Text(
-                                kategori,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Container(
-                              width: 24,
-                              height: 3,
-                              decoration: BoxDecoration(
-                                color: AppColors.accent,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
-                                onTap: _bukaUlasanSheet,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.star_rounded,
-                                      size: 18,
-                                      color: AppColors.star,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                        ratingProvider.jumlahRating == 0
-                                            ? 'Belum ada ulasan'
-                                            : '${ratingProvider.rataRataRating.toStringAsFixed(1)} (${ratingProvider.jumlahRating} ulasan)',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: AppColors.ink,
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Nama destinasi & provinsi
+                        // 1. Nama lokasi
                         Text(
                           widget.nama,
-                          style: const TextStyle(
-                            color: AppColors.ink,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            height: 1.15,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.place_outlined,
-                              size: 17,
-                              color: AppColors.accent,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                widget.provinsi,
-                                style: const TextStyle(
-                                  color: AppColors.muted,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                          style: Theme.of(context)
+                              .textTheme
+                              .displaySmall
+                              ?.copyWith(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
                               ),
+                        ),
+                        const SizedBox(height: 8),
+
+                        // 2. Rating + 3. Tipe lokasi (ala Google Maps)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: _scrollKeUlasan,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                if (ratingProvider.jumlahRating > 0) ...[
+                                  Text(
+                                    ratingProvider.rataRataRating
+                                        .toStringAsFixed(1),
+                                    style: const TextStyle(
+                                      color: AppColors.ink,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  _InlineStars(
+                                    rating: ratingProvider.rataRataRating,
+                                  ),
+                                  Text(
+                                    '(${ratingProvider.jumlahRating})',
+                                    style: const TextStyle(
+                                      color: AppColors.muted,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ] else ...[
+                                  const Icon(
+                                    Icons.star_outline_rounded,
+                                    size: 16,
+                                    color: AppColors.star,
+                                  ),
+                                  const Text(
+                                    'Belum ada ulasan',
+                                    style: TextStyle(
+                                      color: AppColors.muted,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                                const Text(
+                                  '•',
+                                  style: TextStyle(color: AppColors.muted),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: ShapeDecoration(
+                                    color:
+                                        AppColors.accent.withValues(alpha: 0.16),
+                                    shape: StadiumBorder(
+                                      side: BorderSide(
+                                        color: AppColors.accent
+                                            .withValues(alpha: 0.35),
+                                      ),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        KategoriWisata.ikon(kategori),
+                                        size: 13,
+                                        color: AppColors.accent,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        kategori,
+                                        style: const TextStyle(
+                                          color: AppColors.accent,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                         const SizedBox(height: 14),
 
-                        // Deskripsi dengan "Baca Selengkapnya" / "Tutup"
+                        // Deskripsi singkat lokasi
                         _ExpandableDescription(
                           text: widget.deskripsi,
                           expanded: _expandedDesc,
                           onToggle: () =>
                               setState(() => _expandedDesc = !_expandedDesc),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 16),
 
-                        // Kotak Latitude & Longitude
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _LightCoordBox(
-                                label: 'Latitude',
-                                value: widget.lat.toStringAsFixed(5),
-                                icon: Icons.north_rounded,
+                        // 4. Alamat & 5. Jam Operasional & Tipe Lokasi (kartu info ala Google Maps)
+                        GlassCard(
+                          radius: AppRadii.panel,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          child: Column(
+                            children: [
+                              _PlaceDetailRow(
+                                icon: Icons.location_on_outlined,
+                                label: 'Alamat',
+                                value: teksAlamat,
+                                trailing: IconButton(
+                                  tooltip: 'Salin alamat',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    Icons.copy_rounded,
+                                    size: 16,
+                                    color: AppColors.muted,
+                                  ),
+                                  onPressed: () => _salinAlamat(teksAlamat),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: AppSpacing.card),
-                            Expanded(
-                              child: _LightCoordBox(
-                                label: 'Longitude',
-                                value: widget.lon.toStringAsFixed(5),
-                                icon: Icons.east_rounded,
+                              const Divider(height: 20),
+                              _PlaceDetailRow(
+                                icon: Icons.access_time_rounded,
+                                label: 'Jam Operasional',
+                                value: teksJam,
+                                trailing: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: ShapeDecoration(
+                                    color: AppColors.accent
+                                        .withValues(alpha: 0.14),
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  child: const Text(
+                                    'Buka',
+                                    style: TextStyle(
+                                      color: AppColors.accent,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                              const Divider(height: 20),
+                              _PlaceDetailRow(
+                                icon: KategoriWisata.ikon(kategori),
+                                label: 'Tipe Lokasi & Wilayah',
+                                value: '$kategori • ${widget.provinsi}',
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 14),
 
-                        // Kartu cuaca putih tembus
+                        // Kartu cuaca kaca gelap
                         Consumer<WeatherService>(
                           builder: (_, weatherService, _) {
                             return _LightWeatherCard(
@@ -374,6 +442,23 @@ class _WeatherScreenState extends State<WeatherScreen> {
                                   ),
                             );
                           },
+                        ),
+                        const SizedBox(height: 22),
+
+                        // Paling bawah: Rating & Ulasan pengguna (ala Google Maps)
+                        Container(
+                          key: _ulasanKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ulasan & Rating',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 12),
+                              RatingWidget(wisataId: widget.wisataId),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -394,8 +479,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
                     icon: Icons.arrow_back_ios_new_rounded,
                     tooltip: 'Kembali',
                     iconColor: AppColors.ink,
-                    fillColor: Colors.white.withValues(alpha: 0.78),
-                    borderColor: Colors.white.withValues(alpha: 0.90),
+                    fillColor: AppColors.surface.withValues(alpha: 0.72),
+                    borderColor: Colors.white.withValues(alpha: 0.20),
                     onTap: () => Navigator.pop(context),
                   ),
                   if (isAdmin)
@@ -457,8 +542,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
                         child: GlassCircleButton(
                           icon: Icons.more_horiz_rounded,
                           iconColor: AppColors.ink,
-                          fillColor: Colors.white.withValues(alpha: 0.78),
-                          borderColor: Colors.white.withValues(alpha: 0.90),
+                          fillColor: AppColors.surface.withValues(alpha: 0.72),
+                          borderColor: Colors.white.withValues(alpha: 0.20),
                           onTap: () {},
                         ),
                       ),
@@ -516,7 +601,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                       icon: Icons.rate_review_outlined,
                       color: AppColors.ink,
                       tooltip: 'Lihat & tulis ulasan',
-                      onTap: _bukaUlasanSheet,
+                      onTap: _scrollKeUlasan,
                     ),
                   ],
                 ),
@@ -525,6 +610,92 @@ class _WeatherScreenState extends State<WeatherScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _InlineStars extends StatelessWidget {
+  const _InlineStars({required this.rating});
+
+  final double rating;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(5, (i) {
+        final full = i + 1 <= rating;
+        final half = !full && (i + 0.5) <= rating;
+        return Icon(
+          full
+              ? Icons.star_rounded
+              : (half ? Icons.star_half_rounded : Icons.star_border_rounded),
+          size: 16,
+          color: AppColors.star,
+        );
+      }),
+    );
+  }
+}
+
+class _PlaceDetailRow extends StatelessWidget {
+  const _PlaceDetailRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.accent.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 18, color: AppColors.accent),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: AppColors.ink,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: 8),
+          trailing!,
+        ],
+      ],
     );
   }
 }
@@ -615,61 +786,6 @@ class _ExpandableDescription extends StatelessWidget {
   }
 }
 
-class _LightCoordBox extends StatelessWidget {
-  const _LightCoordBox({
-    required this.label,
-    required this.value,
-    required this.icon,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(AppRadii.panelSmall),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 17, color: AppColors.accent),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: AppColors.muted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.ink,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _LightWeatherCard extends StatelessWidget {
   const _LightWeatherCard({
     required this.isLoading,
@@ -687,15 +803,13 @@ class _LightWeatherCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(AppRadii.panel),
-        border: Border.all(color: AppColors.line),
+      child: GlassCard(
+        radius: AppRadii.panel,
+        padding: const EdgeInsets.all(16),
+        child: _buildContent(),
       ),
-      child: _buildContent(),
     );
   }
 

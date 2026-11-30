@@ -9,8 +9,8 @@ import 'wisata_model.dart';
 import 'wisata_provider.dart';
 import 'wisata_widgets.dart';
 
-/// Halaman Cari — judul, pencarian pil, chip kategori, filter provinsi,
-/// grid 2 kolom, empty state, dan tombol reset filter.
+/// Halaman Cari — latar gelap atmosferik, pencarian pil kaca, chip filter,
+/// grid kaca 2 kolom, empty state, dan tombol reset filter.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
@@ -63,11 +63,11 @@ class _SearchScreenState extends State<SearchScreen> {
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
                     'Pilih Provinsi',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                    style: Theme.of(sheetContext).textTheme.titleLarge,
                   ),
                 ),
                 ListTile(
@@ -81,8 +81,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   ListTile(
                     title: Text(provinsi),
                     trailing: terpilih == provinsi
-                        ? const Icon(Icons.check_rounded,
-                            color: AppColors.accent)
+                        ? const Icon(
+                            Icons.check_rounded,
+                            color: AppColors.accent,
+                          )
                         : null,
                     onTap: () => Navigator.pop(sheetContext, provinsi),
                   ),
@@ -107,118 +109,119 @@ class _SearchScreenState extends State<SearchScreen> {
     final auth = context.watch<AuthProvider>();
 
     return Scaffold(
-      body: Consumer<WisataProvider>(
-        builder: (context, provider, _) {
-          if (_searchController.text != provider.searchQuery &&
-              provider.searchQuery.isEmpty) {
-            _searchController.text = '';
-          }
+      body: AmbientBackground(
+        child: Consumer<WisataProvider>(
+          builder: (context, provider, _) {
+            if (_searchController.text != provider.searchQuery &&
+                provider.searchQuery.isEmpty) {
+              _searchController.text = '';
+            }
 
-          final hasCat = provider.selectedKategori?.isNotEmpty ?? false;
-          final hasProv = provider.selectedProvinsi?.isNotEmpty ?? false;
-          final list = provider.filteredWisata;
-          final isFiltering =
-              provider.searchQuery.isNotEmpty || hasCat || hasProv;
+            final hasCat = provider.selectedKategori?.isNotEmpty ?? false;
+            final hasProv = provider.selectedProvinsi?.isNotEmpty ?? false;
+            final list = provider.filteredWisata;
+            final isFiltering =
+                provider.searchQuery.isNotEmpty || hasCat || hasProv;
 
-          return SafeArea(
-            bottom: false,
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.edge,
-                      14,
-                      AppSpacing.edge,
-                      0,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Cari Destinasi',
-                          style: TextStyle(
-                            color: AppColors.ink,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
+            return SafeArea(
+              bottom: false,
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.edge,
+                        14,
+                        AppSpacing.edge,
+                        0,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Cari Destinasi',
+                            style: Theme.of(context).textTheme.displaySmall,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Temukan pantai, gunung, candi, dan lainnya',
-                          style: TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 13.5,
+                          const SizedBox(height: 4),
+                          Text(
+                            'Temukan pantai, gunung, candi, dan lainnya',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(color: AppColors.muted),
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.section),
-                        SearchPillField(
-                          controller: _searchController,
-                          onChanged: provider.searchWisata,
-                          hintText: 'Cari nama wisata...',
-                          onFilterTap: () => _pilihProvinsi(provider),
-                          hasActiveFilter: hasProv,
-                          withShadow: false,
-                        ),
-                      ],
+                          const SizedBox(height: AppSpacing.section),
+                          SearchPillField(
+                            controller: _searchController,
+                            onChanged: provider.searchWisata,
+                            hintText: 'Cari nama wisata...',
+                            onFilterTap: () => _pilihProvinsi(provider),
+                            hasActiveFilter: hasProv,
+                            withShadow: false,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: _buildFilterChips(provider, hasCat, hasProv),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.edge,
-                      0,
-                      AppSpacing.edge,
-                      12,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            provider.isLoading
-                                ? 'Memuat...'
-                                : '${list.length} destinasi'
-                                    '${isFiltering ? ' ditemukan' : ' tersedia'}',
-                            style: const TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                  SliverToBoxAdapter(
+                    child: _buildFilterChips(provider, hasCat, hasProv),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.edge,
+                        0,
+                        AppSpacing.edge,
+                        12,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              provider.isLoading
+                                  ? 'Memuat...'
+                                  : '${list.length} destinasi'
+                                      '${isFiltering ? ' ditemukan' : ' tersedia'}',
+                              style: const TextStyle(
+                                color: AppColors.muted,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
-                        ),
-                        if (isFiltering)
-                          InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () => _resetFilter(provider),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              child: Text(
-                                'Reset filter',
-                                style: TextStyle(
-                                  color: AppColors.accent,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                          if (isFiltering)
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => _resetFilter(provider),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  'Reset filter',
+                                  style: TextStyle(
+                                    color: AppColors.accent,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                ..._buildGrid(auth, provider, list, isFiltering),
-                const SliverToBoxAdapter(child: SizedBox(height: 120)),
-              ],
-            ),
-          );
-        },
+                  ..._buildGrid(auth, provider, list, isFiltering),
+                  const SliverToBoxAdapter(child: SizedBox(height: 120)),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -233,6 +236,7 @@ class _SearchScreenState extends State<SearchScreen> {
       height: 72,
       child: ListView(
         scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.edge,
           vertical: AppSpacing.section,
@@ -240,6 +244,7 @@ class _SearchScreenState extends State<SearchScreen> {
         children: [
           AppFilterChip(
             label: 'Semua',
+            icon: Icons.explore_rounded,
             selected: !hasCat && !hasProv,
             onTap: () => _resetFilter(provider),
           ),
@@ -247,6 +252,7 @@ class _SearchScreenState extends State<SearchScreen> {
             const SizedBox(width: 8),
             AppFilterChip(
               label: k,
+              icon: KategoriWisata.ikon(k),
               selected: terpilih == k,
               onTap: () =>
                   provider.filterByKategori(terpilih == k ? null : k),
@@ -255,6 +261,7 @@ class _SearchScreenState extends State<SearchScreen> {
           const SizedBox(width: 8),
           AppFilterChip(
             label: hasProv ? provider.selectedProvinsi! : 'Provinsi',
+            icon: Icons.place_rounded,
             trailingIcon: Icons.keyboard_arrow_down_rounded,
             selected: hasProv,
             onTap: () => _pilihProvinsi(provider),
@@ -291,7 +298,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final cardExtent = 204.0 + ((textScale - 1.0).clamp(0.0, 1.0) * 28.0);
+    final cardExtent = 232.0 + ((textScale - 1.0).clamp(0.0, 1.0) * 28.0);
 
     return [
       SliverPadding(

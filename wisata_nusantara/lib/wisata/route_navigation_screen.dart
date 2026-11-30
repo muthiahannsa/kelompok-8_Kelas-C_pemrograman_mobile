@@ -287,7 +287,7 @@ class _RouteNavigationScreenState extends State<RouteNavigationScreen> {
                     children: [
                       const Icon(
                         Icons.turn_right_rounded,
-                        color: Colors.white,
+                        color: AppColors.accentText,
                         size: 28,
                       ),
                       const SizedBox(width: 12),
@@ -300,7 +300,7 @@ class _RouteNavigationScreenState extends State<RouteNavigationScreen> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: AppColors.accentText,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 15,
                               ),
@@ -311,7 +311,8 @@ class _RouteNavigationScreenState extends State<RouteNavigationScreen> {
                                   activeStep.distanceMeters,
                                 ),
                                 style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.85),
+                                  color: AppColors.accentText
+                                      .withValues(alpha: 0.8),
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -332,7 +333,7 @@ class _RouteNavigationScreenState extends State<RouteNavigationScreen> {
               bottom: 220,
               child: FloatingActionButton.small(
                 heroTag: 'center_user_location',
-                backgroundColor: Colors.white,
+                backgroundColor: AppColors.surfaceElevated,
                 foregroundColor: AppColors.accent,
                 tooltip: 'Fokus lokasi saya',
                 onPressed: () => _mapController.move(userPos, 16),
@@ -349,15 +350,10 @@ class _RouteNavigationScreenState extends State<RouteNavigationScreen> {
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.16),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+                  border: Border.all(color: AppColors.line),
+                  boxShadow: AppShadows.floating,
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -463,7 +459,9 @@ class _RouteNavigationScreenState extends State<RouteNavigationScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor:
                               _isNavigating ? AppColors.danger : AppColors.accent,
-                          foregroundColor: Colors.white,
+                          foregroundColor: _isNavigating
+                              ? Colors.white
+                              : AppColors.accentText,
                           minimumSize: const Size.fromHeight(48),
                         ),
                         onPressed: _toggleNavigation,

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../auth/auth_provider.dart';
 import '../theme/app_theme.dart';
+import 'address_lookup.dart';
 import 'kategori.dart';
 import 'map_picker_screen.dart';
 import 'wisata_model.dart';
@@ -32,6 +33,8 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
 
   late final TextEditingController _namaController;
   late final TextEditingController _provinsiController;
+  late final TextEditingController _alamatController;
+  late final TextEditingController _jamOperasionalController;
   late final TextEditingController _deskripsiController;
   late final TextEditingController _latController;
   late final TextEditingController _lonController;
@@ -45,6 +48,9 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
     super.initState();
     _namaController = TextEditingController(text: widget.wisata.nama);
     _provinsiController = TextEditingController(text: widget.wisata.provinsi);
+    _alamatController = TextEditingController(text: widget.wisata.alamat);
+    _jamOperasionalController =
+        TextEditingController(text: widget.wisata.jamOperasional);
     _deskripsiController = TextEditingController(text: widget.wisata.deskripsi);
     _latController = TextEditingController(text: widget.wisata.lat.toString());
     _lonController = TextEditingController(text: widget.wisata.lon.toString());
@@ -55,6 +61,8 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
   void dispose() {
     _namaController.dispose();
     _provinsiController.dispose();
+    _alamatController.dispose();
+    _jamOperasionalController.dispose();
     _deskripsiController.dispose();
     _latController.dispose();
     _lonController.dispose();
@@ -104,6 +112,20 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
       _latController.text = hasil.latitude.toStringAsFixed(6);
       _lonController.text = hasil.longitude.toStringAsFixed(6);
     });
+
+    if (_alamatController.text.trim().isEmpty) {
+      final resolved = await AddressLookup.fromCoordinates(
+        lat: hasil.latitude,
+        lon: hasil.longitude,
+        fallbackProvinsi: _provinsiController.text.trim(),
+      );
+      if (resolved != null &&
+          resolved.isNotEmpty &&
+          mounted &&
+          _alamatController.text.trim().isEmpty) {
+        setState(() => _alamatController.text = resolved);
+      }
+    }
   }
 
   Future<void> _simpanPerubahan() async {
@@ -140,6 +162,8 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
         provinsi: _provinsiController.text.trim(),
         kategori: _selectedKategori,
         deskripsi: _deskripsiController.text.trim(),
+        alamat: _alamatController.text.trim(),
+        jamOperasional: _jamOperasionalController.text.trim(),
         gambarUrl: gambar,
         lat: latitude,
         lon: longitude,
@@ -270,6 +294,22 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
                 ),
                 const SizedBox(height: 12),
                 _buildTextField(
+                  controller: _alamatController,
+                  hint: 'Alamat lengkap, mis. Jl. Penghibur, Makassar',
+                  icon: Icons.location_on_outlined,
+                  label: 'Alamat',
+                  requiredField: false,
+                ),
+                const SizedBox(height: 12),
+                _buildTextField(
+                  controller: _jamOperasionalController,
+                  hint: 'Mis. Setiap hari, 08.00 – 17.00',
+                  icon: Icons.access_time_rounded,
+                  label: 'Jam Operasional',
+                  requiredField: false,
+                ),
+                const SizedBox(height: 12),
+                _buildTextField(
                   controller: _deskripsiController,
                   hint: 'Deskripsi destinasi wisata',
                   icon: Icons.description_outlined,
@@ -342,7 +382,7 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: Colors.white,
+                        color: AppColors.accentText,
                       ),
                     )
                   : const Icon(Icons.save_rounded),
@@ -363,6 +403,7 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
     required IconData icon,
     int maxLines = 1,
     TextInputType keyboardType = TextInputType.text,
+    bool requiredField = true,
   }) {
     return TextFormField(
       controller: controller,
@@ -379,11 +420,13 @@ class _EditWisataScreenState extends State<EditWisataScreen> {
             : Icon(icon),
       ),
       validator: (value) {
-        if (value == null || value.trim().isEmpty) {
+        final trimmed = value?.trim() ?? '';
+        if (requiredField && trimmed.isEmpty) {
           return '$label wajib diisi';
         }
-        if (label == 'Latitude' || label == 'Longitude') {
-          if (double.tryParse(value.trim()) == null) {
+        if ((label == 'Latitude' || label == 'Longitude') &&
+            trimmed.isNotEmpty) {
+          if (double.tryParse(trimmed) == null) {
             return 'Angka tidak valid';
           }
         }

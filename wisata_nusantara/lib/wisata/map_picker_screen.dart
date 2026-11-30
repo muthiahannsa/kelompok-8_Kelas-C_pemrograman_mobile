@@ -241,8 +241,9 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                     margin: const EdgeInsets.only(top: 8),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surface,
                       borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.line),
                     ),
                     child: Text(
                       _searchError!,
@@ -254,11 +255,10 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                     margin: const EdgeInsets.only(top: 8),
                     constraints: const BoxConstraints(maxHeight: 240),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surface,
                       borderRadius: BorderRadius.circular(14),
-                      boxShadow: const [
-                        BoxShadow(color: Colors.black26, blurRadius: 8),
-                      ],
+                      border: Border.all(color: AppColors.line),
+                      boxShadow: AppShadows.card,
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(14),
@@ -297,7 +297,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
             bottom: 195,
             child: FloatingActionButton.small(
               heroTag: 'picker_user_location',
-              backgroundColor: Colors.white,
+              backgroundColor: AppColors.surfaceElevated,
               foregroundColor: AppColors.accent,
               tooltip: 'Lokasi saya',
               onPressed: _isLocating ? null : _goToUserLocation,
@@ -320,15 +320,10 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.18),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+                  border: Border.all(color: AppColors.line),
+                  boxShadow: AppShadows.floating,
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

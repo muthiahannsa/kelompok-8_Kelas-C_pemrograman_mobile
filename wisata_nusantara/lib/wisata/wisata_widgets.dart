@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../auth/auth_provider.dart';
@@ -35,6 +36,8 @@ void openWisataDetail(BuildContext context, Wisata wisata) {
         nama: wisata.nama,
         provinsi: wisata.provinsi,
         deskripsi: wisata.deskripsi,
+        alamat: wisata.alamat,
+        jamOperasional: wisata.jamOperasional,
         gambarUrl: wisata.gambarUrl,
         lat: wisata.lat,
         lon: wisata.lon,
@@ -202,7 +205,7 @@ class _EditNameSheetState extends State<_EditNameSheet> {
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.2,
-                              color: Colors.white,
+                              color: AppColors.accentText,
                             ),
                           )
                         : const Text('Simpan'),
@@ -271,8 +274,101 @@ Future<bool> confirmAndDeleteWisata(
 }
 
 // ---------------------------------------------------------------------------
-// Efek kaca (BackdropFilter dalam ClipRRect)
+// Latar atmosfer gelap & komponen kaca (Glassmorphism)
 // ---------------------------------------------------------------------------
+
+/// Latar obsidian dengan pendaran olive-moss lembut dari bagian atas.
+class AmbientBackground extends StatelessWidget {
+  const AmbientBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(color: AppColors.background),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(-0.35, -0.95),
+                  radius: 1.15,
+                  colors: [
+                    AppColors.ambientTop.withValues(alpha: 0.85),
+                    AppColors.ambientMid.withValues(alpha: 0.55),
+                    AppColors.background,
+                  ],
+                  stops: const [0.0, 0.44, 0.88],
+                ),
+              ),
+            ),
+          ),
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0.95, -0.78),
+                  radius: 0.85,
+                  colors: [
+                    AppColors.pistachio.withValues(alpha: 0.14),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Kartu kaca gelap dengan border tipis bercahaya.
+class GlassCard extends StatelessWidget {
+  const GlassCard({
+    super.key,
+    required this.child,
+    this.radius = AppRadii.panel,
+    this.padding = const EdgeInsets.all(16),
+    this.blur = 14,
+  });
+
+  final Widget child;
+  final double radius;
+  final EdgeInsetsGeometry padding;
+  final double blur;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.white.withValues(alpha: 0.08),
+                Colors.white.withValues(alpha: 0.03),
+              ],
+            ),
+            color: AppColors.surface.withValues(alpha: 0.72),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
 
 /// Tombol kaca bulat dengan area sentuh minimal 44dp.
 class GlassCircleButton extends StatelessWidget {
@@ -283,7 +379,7 @@ class GlassCircleButton extends StatelessWidget {
     this.tooltip,
     this.size = 44,
     this.iconSize = 20,
-    this.iconColor = Colors.white,
+    this.iconColor = AppColors.ink,
     this.fillColor,
     this.borderColor,
   });
@@ -302,12 +398,12 @@ class GlassCircleButton extends StatelessWidget {
     final button = ClipRRect(
       borderRadius: BorderRadius.circular(size / 2),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
         child: Material(
-          color: fillColor ?? Colors.white.withValues(alpha: 0.20),
+          color: fillColor ?? Colors.white.withValues(alpha: 0.07),
           shape: CircleBorder(
             side: BorderSide(
-              color: borderColor ?? Colors.white.withValues(alpha: 0.30),
+              color: borderColor ?? Colors.white.withValues(alpha: 0.16),
             ),
           ),
           child: InkWell(
@@ -348,13 +444,13 @@ class GlassDarkPanel extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: AppColors.ink.withValues(alpha: 0.45),
+            color: const Color(0xFF0E130B).withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
           ),
           child: child,
         ),
@@ -452,8 +548,37 @@ class _ImageFallback extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Tombol favorit bulat putih
+// Efek tekan lembut & tombol favorit kaca
 // ---------------------------------------------------------------------------
+
+class _PressableScale extends StatefulWidget {
+  const _PressableScale({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PressableScale> createState() => _PressableScaleState();
+}
+
+class _PressableScaleState extends State<_PressableScale> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => setState(() => _pressed = true),
+      onPointerUp: (_) => setState(() => _pressed = false),
+      onPointerCancel: (_) => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.975 : 1.0,
+        duration: const Duration(milliseconds: 130),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
+}
 
 class FavoriteButton extends StatelessWidget {
   const FavoriteButton({
@@ -471,21 +596,56 @@ class FavoriteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.92),
-      shape: const CircleBorder(),
-      elevation: 2,
-      shadowColor: AppColors.ink.withValues(alpha: 0.14),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Icon(
-            isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-            size: iconSize,
-            color: AppColors.accent,
+    return Tooltip(
+      message: isFavorite ? 'Hapus dari favorit' : 'Simpan ke favorit',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size / 2),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: isFavorite
+                  ? AppColors.accent
+                  : const Color(0xFF0E130B).withValues(alpha: 0.62),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isFavorite
+                    ? AppColors.pistachioSoft
+                    : Colors.white.withValues(alpha: 0.22),
+                width: 1.1,
+              ),
+              boxShadow: isFavorite ? AppShadows.neonGlow : AppShadows.card,
+            ),
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onTap();
+                },
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    transitionBuilder: (child, anim) =>
+                        ScaleTransition(scale: anim, child: child),
+                    child: Icon(
+                      isFavorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      key: ValueKey(isFavorite),
+                      size: iconSize,
+                      color: isFavorite ? AppColors.accentText : AppColors.ink,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -494,7 +654,7 @@ class FavoriteButton extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Kolom pencarian pil + tombol filter
+// Kolom pencarian pil kaca gelap + tombol filter
 // ---------------------------------------------------------------------------
 
 class SearchPillField extends StatelessWidget {
@@ -517,111 +677,135 @@ class SearchPillField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 52,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: withShadow ? null : Border.all(color: AppColors.line),
-        boxShadow: withShadow
-            ? [
-                BoxShadow(
-                  color: AppColors.ink.withValues(alpha: 0.10),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ]
-            : null,
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 16),
-          const Icon(
-            Icons.search_rounded,
-            color: AppColors.searchIcon,
-            size: 22,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadii.pill),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          height: 52,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.13)),
+            boxShadow: withShadow ? AppShadows.card : null,
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              onChanged: onChanged,
-              textInputAction: TextInputAction.search,
-              style: const TextStyle(
-                color: AppColors.ink,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-              decoration: InputDecoration(
-                hintText: hintText,
-                hintStyle: const TextStyle(
-                  color: AppColors.muted,
-                  fontSize: 13.5,
-                ),
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-                isDense: true,
-              ),
-            ),
-          ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, value, _) {
-              if (value.text.isEmpty) return const SizedBox.shrink();
-              return IconButton(
-                tooltip: 'Hapus pencarian',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: AppColors.muted,
-                ),
-                onPressed: () {
-                  controller.clear();
-                  onChanged('');
-                },
-              );
-            },
-          ),
-          Stack(
-            clipBehavior: Clip.none,
+          child: Row(
             children: [
-              IconButton(
-                tooltip: 'Filter provinsi',
-                icon: const Icon(
-                  Icons.tune_rounded,
-                  size: 20,
-                  color: AppColors.searchIcon,
-                ),
-                onPressed: onFilterTap,
+              const SizedBox(width: 16),
+              const Icon(
+                Icons.search_rounded,
+                color: AppColors.searchIcon,
+                size: 21,
               ),
-              if (hasActiveFilter)
-                Positioned(
-                  right: 10,
-                  top: 10,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: AppColors.notifDot,
-                      shape: BoxShape.circle,
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  onChanged: onChanged,
+                  textInputAction: TextInputAction.search,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: AppColors.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                  decoration: InputDecoration(
+                    hintText: hintText,
+                    hintStyle: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w400,
                     ),
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                    isDense: true,
                   ),
                 ),
+              ),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (context, value, _) {
+                  if (value.text.isEmpty) return const SizedBox.shrink();
+                  return IconButton(
+                    tooltip: 'Hapus pencarian',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: AppColors.muted,
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      controller.clear();
+                      onChanged('');
+                    },
+                  );
+                },
+              ),
+              Container(
+                width: 1,
+                height: 22,
+                color: Colors.white.withValues(alpha: 0.12),
+              ),
+              const SizedBox(width: 4),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Tooltip(
+                    message: 'Filter provinsi',
+                    child: Material(
+                      color: hasActiveFilter
+                          ? AppColors.accent.withValues(alpha: 0.18)
+                          : Colors.transparent,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onFilterTap();
+                        },
+                        child: SizedBox(
+                          width: 42,
+                          height: 42,
+                          child: Icon(
+                            Icons.tune_rounded,
+                            size: 20,
+                            color: hasActiveFilter
+                                ? AppColors.accent
+                                : AppColors.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (hasActiveFilter)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: AppColors.accent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 6),
             ],
           ),
-          const SizedBox(width: 4),
-        ],
+        ),
       ),
     );
   }
 }
 
 // ---------------------------------------------------------------------------
-// Chip kategori pil
+// Chip kategori pil kaca gelap / lime aktif
 // ---------------------------------------------------------------------------
 
 class AppFilterChip extends StatelessWidget {
@@ -630,49 +814,83 @@ class AppFilterChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.icon,
     this.trailingIcon,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final IconData? icon;
   final IconData? trailingIcon;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? AppColors.accent : AppColors.surface,
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: selected ? AppColors.accent : AppColors.line,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      decoration: ShapeDecoration(
+        color: selected
+            ? AppColors.accent
+            : Colors.white.withValues(alpha: 0.05),
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected
+                ? AppColors.accent
+                : Colors.white.withValues(alpha: 0.11),
+          ),
         ),
+        shadows: selected
+            ? [
+                BoxShadow(
+                  color: AppColors.accent.withValues(alpha: 0.25),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
       ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: AppSpacing.touchMin),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: selected ? Colors.white : AppColors.ink,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+      child: Material(
+        color: Colors.transparent,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppSpacing.touchMin),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: selected ? AppColors.accentText : AppColors.accent,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: selected ? AppColors.accentText : AppColors.ink,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
-              ),
-              if (trailingIcon != null) ...[
-                const SizedBox(width: 4),
-                Icon(
-                  trailingIcon,
-                  size: 18,
-                  color: selected ? Colors.white : AppColors.ink,
-                ),
+                if (trailingIcon != null) ...[
+                  const SizedBox(width: 5),
+                  Icon(
+                    trailingIcon,
+                    size: 16,
+                    color: selected ? AppColors.accentText : AppColors.ink,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -681,50 +899,71 @@ class AppFilterChip extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Judul bagian + tautan aksi
+// Judul bagian + tautan "Lihat semua"
 // ---------------------------------------------------------------------------
 
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
     required this.title,
+    this.subtitle,
     this.actionLabel,
     this.onAction,
   });
 
   final String title;
+  final String? subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.edge),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: AppColors.ink,
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: textTheme.titleLarge),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(subtitle!, style: textTheme.bodySmall),
+                ],
+              ],
             ),
           ),
           if (actionLabel != null && onAction != null)
             InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: onAction,
+              borderRadius: BorderRadius.circular(12),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onAction!();
+              },
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Text(
-                  actionLabel!,
-                  style: const TextStyle(
-                    color: AppColors.accent,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      actionLabel!,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: AppColors.muted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 11,
+                      color: AppColors.muted,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -735,10 +974,10 @@ class SectionHeader extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Carousel Destinasi Pilihan (kartu besar radius 30)
+// Carousel Destinasi Pilihan (PageView + indikator neon lime)
 // ---------------------------------------------------------------------------
 
-class RecommendationCarousel extends StatelessWidget {
+class RecommendationCarousel extends StatefulWidget {
   const RecommendationCarousel({
     super.key,
     required this.items,
@@ -755,27 +994,210 @@ class RecommendationCarousel extends StatelessWidget {
   final void Function(Wisata wisata)? onDelete;
 
   @override
+  State<RecommendationCarousel> createState() => _RecommendationCarouselState();
+}
+
+class _RecommendationCarouselState extends State<RecommendationCarousel> {
+  late final PageController _pageController;
+  int _current = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(viewportFraction: 0.87);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 196,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.edge),
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.card),
-        itemBuilder: (context, index) {
-          final w = items[index];
-          return SizedBox(
-            width: 312,
-            child: _LargeWisataCard(
-              wisata: w,
-              isFavorite: isFavorite(w.id),
-              onToggleFavorite: () => onToggleFavorite(w.id),
-              onEdit: onEdit != null ? () => onEdit!(w) : null,
-              onDelete: onDelete != null ? () => onDelete!(w) : null,
-            ),
-          );
-        },
+    final items = widget.items;
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 204,
+          child: PageView.builder(
+            controller: _pageController,
+            padEnds: false,
+            physics: const BouncingScrollPhysics(),
+            itemCount: items.length,
+            onPageChanged: (index) => setState(() => _current = index),
+            itemBuilder: (context, index) {
+              final w = items[index];
+              final isFirst = index == 0;
+              final isLast = index == items.length - 1;
+              return Padding(
+                padding: EdgeInsets.only(
+                  left: isFirst ? AppSpacing.edge : 0,
+                  right: isLast ? AppSpacing.edge : AppSpacing.card,
+                  bottom: 6,
+                ),
+                child: _LargeWisataCard(
+                  wisata: w,
+                  isFavorite: widget.isFavorite(w.id),
+                  onToggleFavorite: () => widget.onToggleFavorite(w.id),
+                  onEdit: widget.onEdit != null
+                      ? () => widget.onEdit!(w)
+                      : null,
+                  onDelete: widget.onDelete != null
+                      ? () => widget.onDelete!(w)
+                      : null,
+                ),
+              );
+            },
+          ),
+        ),
+        if (items.length > 1) ...[
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(items.length, (i) {
+              final active = i == _current;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                height: 5,
+                width: active ? 22 : 5,
+                decoration: BoxDecoration(
+                  color: active
+                      ? AppColors.accent
+                      : Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+              );
+            }),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _AdminActionPill extends StatelessWidget {
+  const _AdminActionPill({this.onEdit, this.onDelete});
+
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadii.pill),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0E130B).withValues(alpha: 0.62),
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onEdit != null)
+                _AdminIconAction(
+                  icon: Icons.edit_rounded,
+                  tooltip: 'Edit destinasi',
+                  onTap: onEdit!,
+                ),
+              if (onEdit != null && onDelete != null)
+                Container(
+                  width: 1,
+                  height: 15,
+                  color: Colors.white.withValues(alpha: 0.22),
+                ),
+              if (onDelete != null)
+                _AdminIconAction(
+                  icon: Icons.delete_outline_rounded,
+                  tooltip: 'Hapus destinasi',
+                  onTap: onDelete!,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AdminIconAction extends StatelessWidget {
+  const _AdminIconAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Icon(icon, size: 15, color: AppColors.ink),
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryGlassBadge extends StatelessWidget {
+  const _CategoryGlassBadge({required this.kategori});
+
+  final String kategori;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadii.pill),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0E130B).withValues(alpha: 0.62),
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                KategoriWisata.ikon(kategori),
+                size: 12.5,
+                color: AppColors.accent,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  kategori,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -800,116 +1222,142 @@ class _LargeWisataCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final kategori = KategoriWisata.normalisasi(wisata.kategori);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadii.cardLarge),
-      child: Material(
-        color: AppColors.surface,
-        child: InkWell(
-          onTap: () => openWisataDetail(context, wisata),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              WisataImage(url: wisata.gambarUrl, kategori: kategori),
-              Positioned(
-                top: 12,
-                left: 12,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (onEdit != null) ...[
-                      GlassCircleButton(
-                        icon: Icons.edit_rounded,
-                        tooltip: 'Edit',
-                        size: 36,
-                        iconSize: 16,
-                        onTap: onEdit!,
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    if (onDelete != null)
-                      GlassCircleButton(
-                        icon: Icons.delete_outline_rounded,
-                        tooltip: 'Hapus',
-                        size: 36,
-                        iconSize: 16,
-                        onTap: onDelete!,
-                      ),
-                  ],
-                ),
-              ),
-              Positioned(
-                top: 12,
-                right: 12,
-                child: FavoriteButton(
-                  isFavorite: isFavorite,
-                  onTap: onToggleFavorite,
-                  size: 40,
-                  iconSize: 19,
-                ),
-              ),
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 12,
-                child: GlassDarkPanel(
-                  radius: AppRadii.panelSmall,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              wisata.nama,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              wisata.provinsi,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: ShapeDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Text(
-                          kategori,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+    return _PressableScale(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadii.cardLarge),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.13)),
+          boxShadow: AppShadows.card,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadii.cardLarge),
+          child: Material(
+            color: AppColors.surface,
+            child: InkWell(
+              onTap: () => openWisataDetail(context, wisata),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  WisataImage(url: wisata.gambarUrl, kategori: kategori),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.22),
+                              Colors.transparent,
+                              const Color(0xFF0A0D08).withValues(alpha: 0.85),
+                            ],
+                            stops: const [0.0, 0.40, 1.0],
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                  if (onEdit != null || onDelete != null)
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: _AdminActionPill(
+                        onEdit: onEdit,
+                        onDelete: onDelete,
+                      ),
+                    )
+                  else
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      right: 64,
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: _CategoryGlassBadge(kategori: kategori),
+                      ),
+                    ),
+                  Positioned(
+                    top: 12,
+                    right: 12,
+                    child: FavoriteButton(
+                      isFavorite: isFavorite,
+                      onTap: onToggleFavorite,
+                      size: 40,
+                      iconSize: 19,
+                    ),
+                  ),
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: 12,
+                    child: GlassDarkPanel(
+                      radius: AppRadii.panelSmall,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  wisata.nama,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(color: AppColors.ink),
+                                ),
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.place_rounded,
+                                      size: 13,
+                                      color: AppColors.accent,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        wisata.provinsi,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(color: AppColors.body),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: const BoxDecoration(
+                              color: AppColors.accent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.arrow_outward_rounded,
+                              size: 18,
+                              color: AppColors.accentText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -918,7 +1366,7 @@ class _LargeWisataCard extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Kartu grid 2 kolom (radius 26)
+// Kartu grid 2 kolom (dark glass card ala Suggested Actions)
 // ---------------------------------------------------------------------------
 
 class WisataGridCard extends StatelessWidget {
@@ -940,94 +1388,162 @@ class WisataGridCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final kategori = KategoriWisata.normalisasi(wisata.kategori);
+    final textTheme = Theme.of(context).textTheme;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadii.cardSmall),
-      child: Material(
-        color: AppColors.surface,
-        child: InkWell(
-          onTap: () => openWisataDetail(context, wisata),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              WisataImage(url: wisata.gambarUrl, kategori: kategori),
-              Positioned(
-                top: 10,
-                left: 10,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (onEdit != null) ...[
-                      GlassCircleButton(
-                        icon: Icons.edit_rounded,
-                        tooltip: 'Edit',
-                        size: 34,
-                        iconSize: 15,
-                        onTap: onEdit!,
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    if (onDelete != null)
-                      GlassCircleButton(
-                        icon: Icons.delete_outline_rounded,
-                        tooltip: 'Hapus',
-                        size: 34,
-                        iconSize: 15,
-                        onTap: onDelete!,
-                      ),
-                  ],
-                ),
-              ),
-              Positioned(
-                top: 10,
-                right: 10,
-                child: FavoriteButton(
-                  isFavorite: isFavorite,
-                  onTap: onToggleFavorite,
-                  size: 38,
-                  iconSize: 18,
-                ),
-              ),
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 10,
-                child: GlassDarkPanel(
-                  radius: 18,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        wisata.nama,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        wisata.provinsi,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+    return _PressableScale(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadii.cardSmall),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withValues(alpha: 0.07),
+              Colors.white.withValues(alpha: 0.02),
             ],
+          ),
+          color: AppColors.surface,
+          border: Border.all(color: Colors.white.withValues(alpha: 0.11)),
+          boxShadow: AppShadows.card,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadii.cardSmall),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => openWisataDetail(context, wisata),
+            child: Padding(
+              padding: const EdgeInsets.all(7),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          WisataImage(
+                            url: wisata.gambarUrl,
+                            kategori: kategori,
+                          ),
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.black.withValues(alpha: 0.18),
+                                      Colors.transparent,
+                                    ],
+                                    stops: const [0.0, 0.45],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (onEdit != null || onDelete != null)
+                            Positioned(
+                              top: 7,
+                              left: 7,
+                              child: _AdminActionPill(
+                                onEdit: onEdit,
+                                onDelete: onDelete,
+                              ),
+                            )
+                          else
+                            Positioned(
+                              top: 7,
+                              left: 7,
+                              right: 46,
+                              child: Align(
+                                alignment: Alignment.topLeft,
+                                child: _CategoryGlassBadge(kategori: kategori),
+                              ),
+                            ),
+                          Positioned(
+                            top: 7,
+                            right: 7,
+                            child: FavoriteButton(
+                              isFavorite: isFavorite,
+                              onTap: onToggleFavorite,
+                              size: 34,
+                              iconSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(5, 9, 4, 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                wisata.nama,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.place_rounded,
+                                    size: 12,
+                                    color: AppColors.accent,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Expanded(
+                                    child: Text(
+                                      wisata.provinsi,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.bodySmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: wisata.populer
+                                ? AppColors.accent
+                                : Colors.white.withValues(alpha: 0.06),
+                            shape: BoxShape.circle,
+                            border: wisata.populer
+                                ? null
+                                : Border.all(
+                                    color: Colors.white.withValues(alpha: 0.12),
+                                  ),
+                          ),
+                          child: Icon(
+                            Icons.arrow_outward_rounded,
+                            size: 13.5,
+                            color: wisata.populer
+                                ? AppColors.accentText
+                                : AppColors.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -1072,11 +1588,9 @@ class _WisataGridSkeletonState extends State<WisataGridSkeleton>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final color = Color.lerp(
-          AppColors.line,
-          AppColors.surface,
-          _controller.value * 0.6,
-        );
+        final alpha = 0.04 + (_controller.value * 0.05);
+        final blockColor = Colors.white.withValues(alpha: alpha);
+
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -1085,13 +1599,53 @@ class _WisataGridSkeletonState extends State<WisataGridSkeleton>
             crossAxisCount: 2,
             mainAxisSpacing: AppSpacing.card,
             crossAxisSpacing: AppSpacing.card,
-            mainAxisExtent: 204,
+            mainAxisExtent: 232,
           ),
           itemCount: widget.count,
           itemBuilder: (_, _) => Container(
+            padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              color: color,
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(AppRadii.cardSmall),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: blockColor,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(5, 10, 4, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 94,
+                        height: 11,
+                        decoration: BoxDecoration(
+                          color: blockColor,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        width: 64,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: blockColor,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         );
@@ -1118,39 +1672,34 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 44),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 68,
-            height: 68,
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
+            width: 70,
+            height: 70,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.06),
               shape: BoxShape.circle,
+              border: Border.all(color: AppColors.line),
             ),
-            child: Icon(icon, size: 32, color: AppColors.accent),
+            child: Icon(icon, size: 30, color: AppColors.accent),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.ink,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-            ),
+            style: textTheme.titleLarge,
           ),
           const SizedBox(height: 6),
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.muted,
-              fontSize: 13,
-              height: 1.45,
-            ),
+            style: textTheme.bodyMedium?.copyWith(color: AppColors.muted),
           ),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: 18),

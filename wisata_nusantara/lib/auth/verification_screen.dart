@@ -2,13 +2,15 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../theme/app_theme.dart';
+import '../wisata/wisata_widgets.dart';
 import 'auth_provider.dart';
 
-/// Halaman verifikasi email: gradasi teal di atas dengan lengkungan,
-/// panel putih membulat, tombol aksi pil, serta pemeriksaan status otomatis.
+/// Halaman verifikasi email: latar gelap atmosferik, panel kaca gelap
+/// membulat, tombol aksi neon lime pil, serta pemeriksaan status otomatis.
 class VerificationScreen extends StatefulWidget {
   const VerificationScreen({super.key});
 
@@ -87,39 +89,19 @@ class _VerificationScreenState extends State<VerificationScreen> {
   Widget build(BuildContext context) {
     final email = FirebaseAuth.instance.currentUser?.email ?? '';
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Stack(
-        children: [
-          SizedBox(
-            height: 240,
-            width: double.infinity,
-            child: ClipPath(
-              clipper: _VerificationCurveClipper(),
-              child: const DecoratedBox(
-                decoration: BoxDecoration(gradient: AppColors.headerGradient),
-              ),
-            ),
-          ),
-          SafeArea(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: AmbientBackground(
+          child: SafeArea(
             child: Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppSpacing.edge),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
-                  child: Container(
+                  child: GlassCard(
+                    radius: AppRadii.cardLarge,
                     padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(AppRadii.cardLarge),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.ink.withValues(alpha: 0.08),
-                          blurRadius: 24,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -129,25 +111,24 @@ class _VerificationScreenState extends State<VerificationScreen> {
                             width: 72,
                             height: 72,
                             decoration: BoxDecoration(
-                              color: AppColors.accent.withValues(alpha: 0.12),
+                              color: AppColors.accent.withValues(alpha: 0.14),
                               shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.accent.withValues(alpha: 0.35),
+                              ),
                             ),
                             child: const Icon(
                               Icons.mark_email_unread_outlined,
-                              size: 36,
+                              size: 34,
                               color: AppColors.accent,
                             ),
                           ),
                         ),
                         const SizedBox(height: 18),
-                        const Text(
+                        Text(
                           'Verifikasi Email Kamu',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.ink,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                          ),
+                          style: Theme.of(context).textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 10),
                         const Text(
@@ -165,7 +146,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                           style: const TextStyle(
                             color: AppColors.ink,
                             fontSize: 14,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -191,7 +172,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                                     height: 20,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2.2,
-                                      color: Colors.white,
+                                      color: AppColors.accentText,
                                     ),
                                   )
                                 : const Text('Kirim Ulang Email Verifikasi'),
@@ -219,28 +200,8 @@ class _VerificationScreenState extends State<VerificationScreen> {
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
-}
-
-class _VerificationCurveClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final path = Path()
-      ..lineTo(0, size.height - 40)
-      ..quadraticBezierTo(
-        size.width * 0.5,
-        size.height + 20,
-        size.width,
-        size.height - 40,
-      )
-      ..lineTo(size.width, 0)
-      ..close();
-    return path;
-  }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
