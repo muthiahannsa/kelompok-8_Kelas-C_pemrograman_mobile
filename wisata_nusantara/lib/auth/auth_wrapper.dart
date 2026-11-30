@@ -4,7 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 
 import 'login_screen.dart';
 import 'verification_screen.dart';
-import '../wisata/home_screen.dart';
+import '../navigation/main_shell.dart';
 
 class AuthWrapper extends StatelessWidget {
   const AuthWrapper({super.key});
@@ -32,7 +32,7 @@ class AuthWrapper extends StatelessWidget {
           return const VerificationScreen();
         }
 
-        return const HomeScreen();
+        return const MainShell();
       },
     );
   }
