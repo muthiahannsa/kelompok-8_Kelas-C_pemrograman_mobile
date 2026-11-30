@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -68,6 +71,8 @@ class NotificationService {
 
   GlobalKey<ScaffoldMessengerState>? _messengerKey;
   GlobalKey<NavigatorState>? _navigatorKey;
+  StreamSubscription<User?>? _authSub;
+  StreamSubscription<String>? _tokenRefreshSub;
   bool _localReady = false;
   String? _fcmToken;
   int _nextId = 0;
@@ -120,19 +125,28 @@ class NotificationService {
         return;
       }
 
-      // 2. Ambil FCM Token, pantau refresh, dan subscribe topic (khusus mobile)
+      // 2. Ambil FCM Token, simpan otomatis, pantau refresh, dan subscribe topic (khusus mobile)
       if (!kIsWeb) {
-        // Tetap memakai getToken/onTokenRefresh agar kompatibel dengan tes token Firebase Console.
-        // ignore: deprecated_member_use
-        _fcmToken = await messaging.getToken();
-        debugPrint('=== FCM TOKEN PERANGKAT INI ===');
-        debugPrint(_fcmToken);
-        debugPrint('===============================');
+        await _refreshAndPersistToken(messaging);
 
+        await _tokenRefreshSub?.cancel();
         // ignore: deprecated_member_use
-        messaging.onTokenRefresh.listen((newToken) {
+        _tokenRefreshSub = messaging.onTokenRefresh.listen((newToken) async {
           _fcmToken = newToken;
           debugPrint('FCM Token diperbarui: $newToken');
+          await _saveTokenToFirestore(newToken);
+        });
+
+        await _authSub?.cancel();
+        _authSub = FirebaseAuth.instance.authStateChanges().listen((user) async {
+          if (user != null) {
+            final token = _fcmToken;
+            if (token != null && token.isNotEmpty) {
+              await _saveTokenToFirestore(token);
+            } else {
+              await _refreshAndPersistToken(messaging);
+            }
+          }
         });
 
         try {
@@ -333,6 +347,40 @@ class NotificationService {
       body: 'Notifikasi berhasil ditampilkan!',
       type: 'test',
     );
+  }
+
+  Future<void> _refreshAndPersistToken(FirebaseMessaging messaging) async {
+    try {
+      // Tetap memakai getToken/onTokenRefresh agar kompatibel dengan tes token Firebase Console.
+      // ignore: deprecated_member_use
+      final token = await messaging.getToken();
+      if (token != null && token.isNotEmpty) {
+        _fcmToken = token;
+        debugPrint('=== FCM TOKEN PERANGKAT INI ===');
+        debugPrint(_fcmToken);
+        debugPrint('===============================');
+        await _saveTokenToFirestore(token);
+      }
+    } catch (e) {
+      debugPrint('Gagal mengambil FCM token: $e');
+    }
+  }
+
+  Future<void> _saveTokenToFirestore(String token) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
+        {
+          'fcmToken': token,
+          'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      debugPrint('Gagal menyimpan FCM token ke Firestore: $e');
+    }
   }
 
   /// FR-16: peringatan cuaca di lokasi wisata (mis. hujan / cuaca ekstrem).

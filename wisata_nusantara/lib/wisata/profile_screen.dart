@@ -1,35 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../auth/auth_provider.dart';
-import '../notifications/notification_service.dart';
 import '../theme/app_theme.dart';
 import 'wisata_widgets.dart';
 
 /// Halaman Profil — avatar inisial besar, nama (bisa diedit), email,
-/// chip peran, salin FCM token, dan tombol logout.
+/// chip peran, dan tombol logout.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
-
-  Future<void> _salinFcmToken(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final token = NotificationService().fcmToken;
-    if (token == null || token.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('FCM Token belum tersedia di perangkat ini.'),
-          backgroundColor: AppColors.danger,
-        ),
-      );
-      return;
-    }
-    await Clipboard.setData(ClipboardData(text: token));
-    if (!context.mounted) return;
-    messenger.showSnackBar(
-      const SnackBar(content: Text('FCM Token berhasil disalin.')),
-    );
-  }
 
   Future<void> _logout(BuildContext context) async {
     final auth = context.read<AuthProvider>();
@@ -201,17 +180,6 @@ class ProfileScreen extends StatelessWidget {
               icon: Icons.shield_outlined,
               label: 'Peran',
               value: isAdmin ? 'Pengelola (Admin)' : 'Pengunjung',
-            ),
-
-            const SizedBox(height: 24),
-
-            // Baris menu pil putih (salin FCM token)
-            const _SectionLabel('Pengaturan & Perangkat'),
-            const SizedBox(height: 10),
-            _PillActionRow(
-              icon: Icons.copy_rounded,
-              label: 'Salin FCM Token',
-              onTap: () => _salinFcmToken(context),
             ),
 
             const SizedBox(height: 24),
