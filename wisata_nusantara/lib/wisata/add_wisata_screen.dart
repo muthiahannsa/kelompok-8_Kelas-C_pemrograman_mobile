@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../auth/auth_provider.dart';
 import '../theme/app_theme.dart';
+import 'address_lookup.dart';
 import 'gambar_wisata.dart';
 import 'kategori.dart';
 import 'map_picker_screen.dart';
@@ -74,6 +75,8 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
   final _namaController = TextEditingController();
   final _provinsiController = TextEditingController();
   final _provinsiFocusNode = FocusNode();
+  final _alamatController = TextEditingController();
+  final _jamOperasionalController = TextEditingController();
   final _deskripsiController = TextEditingController();
   final _latController = TextEditingController();
   final _lonController = TextEditingController();
@@ -94,6 +97,8 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
     if (w != null) {
       _namaController.text = w.nama;
       _provinsiController.text = w.provinsi;
+      _alamatController.text = w.alamat;
+      _jamOperasionalController.text = w.jamOperasional;
       _deskripsiController.text = w.deskripsi;
       _latController.text = w.lat.toString();
       _lonController.text = w.lon.toString();
@@ -107,6 +112,8 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
     _namaController.dispose();
     _provinsiController.dispose();
     _provinsiFocusNode.dispose();
+    _alamatController.dispose();
+    _jamOperasionalController.dispose();
     _deskripsiController.dispose();
     _latController.dispose();
     _lonController.dispose();
@@ -155,6 +162,20 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
       _latController.text = hasil.latitude.toStringAsFixed(6);
       _lonController.text = hasil.longitude.toStringAsFixed(6);
     });
+
+    if (_alamatController.text.trim().isEmpty) {
+      final resolved = await AddressLookup.fromCoordinates(
+        lat: hasil.latitude,
+        lon: hasil.longitude,
+        fallbackProvinsi: _provinsiController.text.trim(),
+      );
+      if (resolved != null &&
+          resolved.isNotEmpty &&
+          mounted &&
+          _alamatController.text.trim().isEmpty) {
+        setState(() => _alamatController.text = resolved);
+      }
+    }
   }
 
   String _normalisasiProvinsi(String input) {
@@ -200,6 +221,8 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
         provinsi: _normalisasiProvinsi(_provinsiController.text),
         kategori: _kategori,
         deskripsi: _deskripsiController.text.trim(),
+        alamat: _alamatController.text.trim(),
+        jamOperasional: _jamOperasionalController.text.trim(),
         gambarUrl: gambar,
         lat: latitude,
         lon: longitude,
@@ -294,6 +317,24 @@ class _AddWisataScreenState extends State<AddWisataScreen> {
               ],
               onChanged: (v) =>
                   setState(() => _kategori = v ?? KategoriWisata.lainnya),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _alamatController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'Alamat lengkap, mis. Jl. Penghibur, Makassar',
+                prefixIcon: Icon(Icons.location_on_outlined),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _jamOperasionalController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'Jam operasional, mis. Setiap hari, 08.00 – 17.00',
+                prefixIcon: Icon(Icons.access_time_rounded),
+              ),
             ),
             const SizedBox(height: 14),
             TextFormField(

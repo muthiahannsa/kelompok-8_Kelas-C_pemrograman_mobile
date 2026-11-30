@@ -36,6 +36,8 @@ void openWisataDetail(BuildContext context, Wisata wisata) {
         nama: wisata.nama,
         provinsi: wisata.provinsi,
         deskripsi: wisata.deskripsi,
+        alamat: wisata.alamat,
+        jamOperasional: wisata.jamOperasional,
         gambarUrl: wisata.gambarUrl,
         lat: wisata.lat,
         lon: wisata.lon,
