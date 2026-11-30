@@ -12,7 +12,9 @@ import 'wisata_widgets.dart';
 /// Halaman Cari — latar gelap atmosferik, pencarian pil kaca, chip filter,
 /// grid kaca 2 kolom, empty state, dan tombol reset filter.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.autofocus = false});
+
+  final bool autofocus;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -141,9 +143,25 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Cari Destinasi',
-                            style: Theme.of(context).textTheme.displaySmall,
+                          Row(
+                            children: [
+                              if (Navigator.canPop(context)) ...[
+                                GlassCircleButton(
+                                  icon: Icons.arrow_back_ios_new_rounded,
+                                  tooltip: 'Kembali',
+                                  size: 40,
+                                  iconSize: 18,
+                                  onTap: () => Navigator.pop(context),
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  'Cari Destinasi',
+                                  style: Theme.of(context).textTheme.displaySmall,
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -161,6 +179,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             onFilterTap: () => _pilihProvinsi(provider),
                             hasActiveFilter: hasProv,
                             withShadow: false,
+                            autofocus: widget.autofocus,
                           ),
                         ],
                       ),

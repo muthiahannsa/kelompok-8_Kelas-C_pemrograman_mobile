@@ -31,6 +31,10 @@ build/
 **/ios/Flutter/.last_build_id
 .widget_preview/
 
+**/android/local.properties
+**/windows/flutter/generated_plugin_registrant.cc
+**/windows/flutter/generated_plugins.cmake
+
 # Symbolication & Obfuscation
 app.*.symbols
 app.*.map.json

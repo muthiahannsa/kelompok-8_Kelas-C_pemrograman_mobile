@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../auth/auth_provider.dart';
 import '../theme/app_theme.dart';
+import '../trip/trips_screen.dart';
 import '../wisata/add_wisata_screen.dart';
 import '../wisata/favorites_screen.dart';
 import '../wisata/home_screen.dart';
@@ -37,25 +38,41 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  void _openSearch() {
+    HapticFeedback.selectionClick();
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SearchScreen(autofocus: true)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isAdmin = context.watch<AuthProvider>().isAdmin;
 
-    return Scaffold(
-      extendBody: true,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          HomeScreen(onOpenSearch: () => _openTab(1)),
-          const SearchScreen(),
-          const FavoritesScreen(),
-          const ProfileScreen(),
-        ],
-      ),
-      bottomNavigationBar: _FloatingGlassNavBar(
-        currentIndex: _currentIndex,
-        onTap: _openTab,
-        onAddTap: isAdmin ? _openAddWisata : null,
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _currentIndex != 0) {
+          _openTab(0);
+        }
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: IndexedStack(
+          index: _currentIndex,
+          children: [
+            HomeScreen(onOpenSearch: _openSearch),
+            const TripsScreen(),
+            const FavoritesScreen(),
+            const ProfileScreen(),
+          ],
+        ),
+        bottomNavigationBar: _FloatingGlassNavBar(
+          currentIndex: _currentIndex,
+          onTap: _openTab,
+          onAddTap: isAdmin ? _openAddWisata : null,
+        ),
       ),
     );
   }
@@ -83,9 +100,9 @@ class _FloatingGlassNavBar extends StatelessWidget {
       label: 'Beranda',
     ),
     _NavItem(
-      icon: Icons.search_rounded,
-      activeIcon: Icons.search_rounded,
-      label: 'Cari',
+      icon: Icons.map_outlined,
+      activeIcon: Icons.map_rounded,
+      label: 'Perjalanan',
     ),
     _NavItem(
       icon: Icons.favorite_border_rounded,
