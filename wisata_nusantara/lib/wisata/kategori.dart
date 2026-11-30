@@ -55,13 +55,13 @@ class KategoriWisata {
       case 'Dataran Tinggi':
         return const [Color(0xFF86EFAC), Color(0xFF15803D)];
       case 'Taman':
-        return const [Color(0xFFA3E635), Color(0xFF4D7C0F)];
+        return const [Color(0xFFC7E9A5), Color(0xFF5B8F43)];
       case 'Budaya & Sejarah':
         return const [Color(0xFFFBBF24), Color(0xFFB45309)];
       case 'Air Terjun & Danau':
         return const [Color(0xFF67E8F9), Color(0xFF0E7490)];
       default:
-        return const [Color(0xFF45C2B8), Color(0xFF0B7A75)];
+        return const [Color(0xFF8FCF6A), Color(0xFF2E5D2C)];
     }
   }
 }

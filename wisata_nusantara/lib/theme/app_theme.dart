@@ -1,35 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Palet warna Wisata Nusantara: aksen teal #35797B dan latar terang #F4F5EC.
+/// Palet warna Wisata Nusantara: Pistachio — fresh, modern green palette.
 class AppColors {
   AppColors._();
 
-  static const Color accent = Color(0xFF35797B);
-  static const Color background = Color(0xFFF4F5EC);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color ink = Color(0xFF14201C);
-  static const Color body = Color(0xFF3D4A45);
-  static const Color muted = Color(0xFF5F6B66);
-  static const Color line = Color(0xFFE3E6DC);
+  // Palet inti Pistachio
+  static const Color deepForest = Color(0xFF1B3B1A);
+  static const Color forest = Color(0xFF2E5D2C);
+  static const Color pistachio = Color(0xFF5B8F43);
+  static const Color pistachioBright = Color(0xFF8FCF6A);
+  static const Color pistachioSoft = Color(0xFFC7E9A5);
+  static const Color pistachioCream = Color(0xFFF3FBE6);
 
-  static const Color searchIcon = Color(0xFF0B6F6C);
-  static const Color headerLine = Color(0xFFF6C445);
+  // Token semantik utama
+  static const Color accent = forest;
+  static const Color background = pistachioCream;
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color ink = deepForest;
+  static const Color body = Color(0xFF334E32);
+  static const Color muted = Color(0xFF5A7058);
+  static const Color line = Color(0xFFD9EBC5);
+
+  static const Color searchIcon = pistachio;
+  static const Color headerLine = pistachioBright;
   static const Color star = Color(0xFFF2B300);
   static const Color notifDot = Color(0xFFE5242F);
   static const Color danger = Color(0xFFB4232A);
 
-  /// Gradasi header teal dari atas ke bawah.
+  /// Gradasi header pistachio dari atas ke bawah.
   static const LinearGradient headerGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [
-      Color(0xFF047878),
-      Color(0xFF048082),
-      Color(0xFF1E9496),
-      Color(0xFF279B98),
+      deepForest,
+      forest,
+      Color(0xFF457637),
+      pistachio,
     ],
-    stops: [0.0, 0.30, 0.75, 1.0],
+    stops: [0.0, 0.30, 0.70, 1.0],
   );
 }
 
@@ -61,13 +70,17 @@ class AppTheme {
 
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.accent,
+      seedColor: AppColors.pistachio,
       brightness: Brightness.light,
     ).copyWith(
       primary: AppColors.accent,
       onPrimary: Colors.white,
-      secondary: AppColors.accent,
+      primaryContainer: AppColors.pistachioSoft,
+      onPrimaryContainer: AppColors.deepForest,
+      secondary: AppColors.pistachio,
       onSecondary: Colors.white,
+      secondaryContainer: AppColors.pistachioCream,
+      onSecondaryContainer: AppColors.deepForest,
       surface: AppColors.surface,
       onSurface: AppColors.ink,
       error: AppColors.danger,
@@ -165,8 +178,8 @@ class AppTheme {
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.accent,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.pistachioBright,
+        foregroundColor: AppColors.deepForest,
         elevation: 4,
         shape: CircleBorder(),
       ),
