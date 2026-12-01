@@ -138,40 +138,47 @@ class AppTheme {
     final rawText = GoogleFonts.interTextTheme(base.textTheme)
         .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink);
 
+    // Crimson Text untuk nama aplikasi NURA dan elemen judul;
+    // Inter tetap digunakan untuk teks isi, komentar, rating, dan tombol.
     final textTheme = rawText.copyWith(
       displaySmall: rawText.displaySmall?.copyWith(
-        fontSize: 28,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.7,
+        fontFamily: 'CrimsonText',
+        fontSize: 30,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
         height: 1.15,
         color: AppColors.ink,
       ),
       headlineMedium: rawText.headlineMedium?.copyWith(
-        fontSize: 24,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.5,
+        fontFamily: 'CrimsonText',
+        fontSize: 25,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
         height: 1.2,
         color: AppColors.ink,
       ),
       titleLarge: rawText.titleLarge?.copyWith(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.35,
+        fontFamily: 'CrimsonText',
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.1,
         height: 1.25,
         color: AppColors.ink,
       ),
       titleMedium: rawText.titleMedium?.copyWith(
-        fontSize: 15.5,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.25,
+        fontFamily: 'CrimsonText',
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.0,
         height: 1.3,
         color: AppColors.ink,
       ),
       titleSmall: rawText.titleSmall?.copyWith(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.15,
-        height: 1.3,
+        fontFamily: 'CrimsonText',
+        fontSize: 15.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.0,
+        height: 1.25,
         color: AppColors.ink,
       ),
       bodyLarge: rawText.bodyLarge?.copyWith(

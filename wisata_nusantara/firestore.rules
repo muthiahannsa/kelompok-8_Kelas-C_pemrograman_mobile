@@ -32,18 +32,34 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
 
-      match /ratings/{uid} {
+      // ratingId = ID dokumen auto-generated Firestore (bukan UID pengguna).
+      // UID pengguna disimpan dalam field data.uid di dalam dokumen.
+      match /ratings/{ratingId} {
         allow read: if true;
-        allow create, update: if isSignedIn() && request.auth.uid == uid
-                              && request.resource.data.uid == uid
-                              && request.resource.data.rating is int
-                              && request.resource.data.rating >= 1
-                              && request.resource.data.rating <= 5
-                              && request.resource.data.ulasan is string
-                              && request.resource.data.ulasan.size() > 0
-                              && (!('displayName' in request.resource.data) || request.resource.data.displayName is string)
-                              && (!('photoURL' in request.resource.data) || request.resource.data.photoURL == null || request.resource.data.photoURL is string);
-        allow delete: if isSignedIn() && request.auth.uid == uid;
+        // Siapapun yang sudah login dapat membuat ulasan baru.
+        // UID dalam data harus sesuai dengan UID pengguna yang terautentikasi.
+        allow create: if isSignedIn()
+                      && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.rating is int
+                      && request.resource.data.rating >= 1
+                      && request.resource.data.rating <= 5
+                      && request.resource.data.ulasan is string
+                      && request.resource.data.ulasan.size() > 0
+                      && (!('displayName' in request.resource.data) || request.resource.data.displayName is string)
+                      && (!('photoURL' in request.resource.data) || request.resource.data.photoURL == null || request.resource.data.photoURL is string);
+        // Hanya pemilik ulasan (uid cocok) yang dapat memperbarui.
+        allow update: if isSignedIn()
+                      && resource.data.uid == request.auth.uid
+                      && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.rating is int
+                      && request.resource.data.rating >= 1
+                      && request.resource.data.rating <= 5
+                      && request.resource.data.ulasan is string
+                      && request.resource.data.ulasan.size() > 0
+                      && (!('displayName' in request.resource.data) || request.resource.data.displayName is string)
+                      && (!('photoURL' in request.resource.data) || request.resource.data.photoURL == null || request.resource.data.photoURL is string);
+        // Hanya pemilik ulasan yang dapat menghapus.
+        allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
 
         match /replies/{replyId} {
           allow read: if true;

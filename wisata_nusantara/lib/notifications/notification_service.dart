@@ -85,7 +85,7 @@ class NotificationService {
   static const AndroidNotificationChannel _channel =
       AndroidNotificationChannel(
     'wisata_channel',
-    'Wisata Nusantara',
+    'NURA',
     description: 'Notifikasi informasi wisata dan cuaca',
     importance: Importance.high,
   );
@@ -158,7 +158,7 @@ class NotificationService {
 
       // 3. Notifikasi saat aplikasi sedang dibuka (foreground)
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        final title = message.notification?.title ?? 'Info Wisata Nusantara';
+        final title = message.notification?.title ?? 'Info NURA';
         final body = message.notification?.body ?? 'Ada pembaruan terbaru!';
         final wisataId = _extractWisataId(message.data);
         showNotification(
@@ -200,7 +200,7 @@ class NotificationService {
     final body = message.notification?.body;
     if (title != null || body != null) {
       _recordNotification(
-        title: title ?? 'Info Wisata Nusantara',
+        title: title ?? 'Info NURA',
         body: body ?? 'Ada pembaruan terbaru!',
         type: 'fcm',
         wisataId: wisataId,
@@ -259,7 +259,7 @@ class NotificationService {
         const details = NotificationDetails(
           android: AndroidNotificationDetails(
             'wisata_channel',
-            'Wisata Nusantara',
+            'NURA',
             channelDescription: 'Notifikasi informasi wisata dan cuaca',
             importance: Importance.high,
             priority: Priority.high,
@@ -343,7 +343,7 @@ class NotificationService {
   /// Uji notifikasi lokal.
   Future<void> showTestNotification() {
     return showNotification(
-      title: 'Wisata Nusantara',
+      title: 'NURA',
       body: 'Notifikasi berhasil ditampilkan!',
       type: 'test',
     );

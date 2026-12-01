@@ -23,11 +23,20 @@ class _RatingWidgetState extends State<RatingWidget> {
   final _replyController = TextEditingController();
   final _replyFocusNode = FocusNode();
   final _replyComposerKey = GlobalKey();
+  final _formScrollKey = GlobalKey();
 
   int _selectedRating = 5;
   bool _isSubmitting = false;
   bool _isSubmittingReply = false;
-  String? _activeReplyRatingUid;
+
+  /// true = form "Beri Rating" sedang terbuka
+  bool _showForm = false;
+
+  /// ID rating yang sedang dalam mode edit (null = tidak ada)
+  String? _editingRatingId;
+
+  /// ID rating yang sedang menampilkan reply composer
+  String? _activeReplyRatingId;
   String? _replyValidationError;
 
   @override
@@ -45,8 +54,10 @@ class _RatingWidgetState extends State<RatingWidget> {
     if (oldWidget.wisataId != widget.wisataId) {
       setState(() {
         _selectedRating = 5;
+        _showForm = false;
+        _editingRatingId = null;
         _ulasanController.clear();
-        _activeReplyRatingUid = null;
+        _activeReplyRatingId = null;
         _replyValidationError = null;
         _replyController.clear();
       });
@@ -77,18 +88,24 @@ class _RatingWidgetState extends State<RatingWidget> {
     });
   }
 
+  void _scrollFormIntoView() {
+    Future.delayed(const Duration(milliseconds: 150), () {
+      if (!mounted) return;
+      final targetContext = _formScrollKey.currentContext;
+      if (targetContext != null && targetContext.mounted) {
+        Scrollable.ensureVisible(
+          targetContext,
+          alignment: 0.1,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
   Future<void> _loadRating() async {
     final provider = context.read<RatingProvider>();
     await provider.loadRatings(widget.wisataId);
-    if (!mounted) return;
-
-    final ratingSaya = provider.ratingSaya;
-    if (ratingSaya != null) {
-      setState(() {
-        _selectedRating = ratingSaya.rating;
-        _ulasanController.text = ratingSaya.ulasan;
-      });
-    }
   }
 
   @override
@@ -98,6 +115,42 @@ class _RatingWidgetState extends State<RatingWidget> {
     _ulasanController.dispose();
     _replyController.dispose();
     super.dispose();
+  }
+
+  /// Buka form untuk ulasan baru.
+  void _openNewReviewForm() {
+    if (FirebaseAuth.instance.currentUser == null) {
+      _showMessage('Silakan login terlebih dahulu.', isError: true);
+      return;
+    }
+    setState(() {
+      _showForm = true;
+      _editingRatingId = null;
+      _selectedRating = 5;
+      _ulasanController.clear();
+    });
+    _scrollFormIntoView();
+  }
+
+  /// Buka form untuk mengedit ulasan yang sudah ada.
+  void _openEditForm(Rating rating) {
+    setState(() {
+      _showForm = true;
+      _editingRatingId = rating.id;
+      _selectedRating = rating.rating;
+      _ulasanController.text = rating.ulasan;
+    });
+    _scrollFormIntoView();
+  }
+
+  /// Tutup form dan reset state.
+  void _closeForm() {
+    setState(() {
+      _showForm = false;
+      _editingRatingId = null;
+      _selectedRating = 5;
+      _ulasanController.clear();
+    });
   }
 
   Future<void> _submitRating() async {
@@ -114,17 +167,34 @@ class _RatingWidgetState extends State<RatingWidget> {
     setState(() => _isSubmitting = true);
 
     try {
-      await context.read<RatingProvider>().submitRating(
-            wisataId: widget.wisataId,
-            rating: _selectedRating,
-            ulasan: _ulasanController.text,
-          );
+      final provider = context.read<RatingProvider>();
+
+      if (_editingRatingId != null) {
+        // Mode edit ulasan yang sudah ada
+        await provider.editRating(
+          wisataId: widget.wisataId,
+          ratingId: _editingRatingId!,
+          rating: _selectedRating,
+          ulasan: _ulasanController.text,
+        );
+        if (!mounted) return;
+        _showMessage('Ulasan berhasil diperbarui.');
+      } else {
+        // Mode tambah ulasan baru
+        await provider.submitRating(
+          wisataId: widget.wisataId,
+          rating: _selectedRating,
+          ulasan: _ulasanController.text,
+        );
+        if (!mounted) return;
+        _showMessage('Ulasan berhasil dikirim.');
+      }
 
       if (!mounted) return;
-      _showMessage('Rating berhasil disimpan.');
+      _closeForm();
     } catch (e) {
       if (!mounted) return;
-      _showMessage('Gagal menyimpan rating: $e', isError: true);
+      _showMessage('Gagal menyimpan: $e', isError: true);
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -169,54 +239,58 @@ class _RatingWidgetState extends State<RatingWidget> {
     return konfirmasi == true && mounted;
   }
 
-  Future<void> _deleteRating() async {
+  Future<void> _deleteRating(String ratingId) async {
     final provider = context.read<RatingProvider>();
     final confirmed = await _confirmDelete(
-      title: 'Hapus Rating',
-      message: 'Apakah kamu yakin ingin menghapus rating ini?',
+      title: 'Hapus Ulasan',
+      message: 'Apakah kamu yakin ingin menghapus ulasan ini?',
     );
     if (!confirmed || !mounted) return;
 
     try {
-      await provider.deleteRating(widget.wisataId);
+      await provider.deleteRating(widget.wisataId, ratingId);
       if (!mounted) return;
 
-      setState(() {
-        _selectedRating = 5;
-        _ulasanController.clear();
-        if (_activeReplyRatingUid == FirebaseAuth.instance.currentUser?.uid) {
-          _activeReplyRatingUid = null;
+      // Jika sedang mengedit ulasan yang dihapus, tutup form
+      if (_editingRatingId == ratingId) {
+        _closeForm();
+      }
+
+      // Reset reply composer jika terkait ulasan yang dihapus
+      if (_activeReplyRatingId == ratingId) {
+        setState(() {
+          _activeReplyRatingId = null;
           _replyController.clear();
           _replyValidationError = null;
-        }
-      });
+        });
+      }
 
-      _showMessage('Rating berhasil dihapus.');
+      _showMessage('Ulasan berhasil dihapus.');
     } catch (e) {
       if (!mounted) return;
-      _showMessage('Gagal menghapus rating: $e', isError: true);
+      _showMessage('Gagal menghapus ulasan: $e', isError: true);
     }
   }
 
-  void _toggleReplyComposer(String ratingUid) {
+  void _toggleReplyComposer(String ratingId) {
     if (FirebaseAuth.instance.currentUser == null) {
       _showMessage('Silakan login terlebih dahulu untuk membalas.', isError: true);
       return;
     }
 
     setState(() {
-      if (_activeReplyRatingUid == ratingUid) {
-        _activeReplyRatingUid = null;
+      if (_activeReplyRatingId == ratingId) {
+        _activeReplyRatingId = null;
         _replyValidationError = null;
         _replyController.clear();
       } else {
-        _activeReplyRatingUid = ratingUid;
+        _activeReplyRatingId = ratingId;
         _replyValidationError = null;
         _replyController.clear();
       }
     });
 
-    if (_activeReplyRatingUid == ratingUid) {
+    if (_activeReplyRatingId == ratingId) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _replyFocusNode.requestFocus();
@@ -225,7 +299,7 @@ class _RatingWidgetState extends State<RatingWidget> {
     }
   }
 
-  Future<void> _submitReply(String ratingUid) async {
+  Future<void> _submitReply(String ratingId) async {
     if (FirebaseAuth.instance.currentUser == null) {
       _showMessage('Silakan login terlebih dahulu.', isError: true);
       return;
@@ -247,14 +321,14 @@ class _RatingWidgetState extends State<RatingWidget> {
     try {
       await context.read<RatingProvider>().submitReply(
             wisataId: widget.wisataId,
-            ratingUid: ratingUid,
+            ratingId: ratingId,
             balasan: text,
           );
 
       if (!mounted) return;
       setState(() {
         _replyController.clear();
-        _activeReplyRatingUid = null;
+        _activeReplyRatingId = null;
       });
       _showMessage('Balasan berhasil dikirim.');
     } catch (e) {
@@ -268,7 +342,7 @@ class _RatingWidgetState extends State<RatingWidget> {
   }
 
   Future<void> _deleteReply({
-    required String ratingUid,
+    required String ratingId,
     required String replyId,
   }) async {
     final provider = context.read<RatingProvider>();
@@ -281,7 +355,7 @@ class _RatingWidgetState extends State<RatingWidget> {
     try {
       await provider.deleteReply(
         wisataId: widget.wisataId,
-        ratingUid: ratingUid,
+        ratingId: ratingId,
         replyId: replyId,
       );
       if (!mounted) return;
@@ -410,7 +484,7 @@ class _RatingWidgetState extends State<RatingWidget> {
 
   Widget _buildReplyItem({
     required RatingReply reply,
-    required String ratingUid,
+    required String ratingId,
     required String? currentUid,
   }) {
     final isOwnReply = currentUid != null && reply.uid == currentUid;
@@ -445,7 +519,7 @@ class _RatingWidgetState extends State<RatingWidget> {
                     onPressed: _isSubmittingReply
                         ? null
                         : () => _deleteReply(
-                              ratingUid: ratingUid,
+                              ratingId: ratingId,
                               replyId: reply.id,
                             ),
                     icon: const Icon(
@@ -470,7 +544,7 @@ class _RatingWidgetState extends State<RatingWidget> {
     );
   }
 
-  Widget _buildReplyComposer(String ratingUid) {
+  Widget _buildReplyComposer(String ratingId) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Container(
@@ -511,14 +585,14 @@ class _RatingWidgetState extends State<RatingWidget> {
               TextButton(
                 onPressed: _isSubmittingReply
                     ? null
-                    : () => _toggleReplyComposer(ratingUid),
+                    : () => _toggleReplyComposer(ratingId),
                 child: const Text('Batal'),
               ),
               const SizedBox(width: 6),
               FilledButton.icon(
                 onPressed: _isSubmittingReply
                     ? null
-                    : () => _submitReply(ratingUid),
+                    : () => _submitReply(ratingId),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.accent,
                   foregroundColor: AppColors.accentText,
@@ -551,10 +625,11 @@ class _RatingWidgetState extends State<RatingWidget> {
     required RatingProvider provider,
     required String? currentUid,
   }) {
-    final replies = provider.repliesFor(rating.uid);
-    final isLoadingReplies = provider.isLoadingReplies(rating.uid);
-    final replyError = provider.replyErrorFor(rating.uid);
-    final isReplying = _activeReplyRatingUid == rating.uid;
+    final replies = provider.repliesFor(rating.id);
+    final isLoadingReplies = provider.isLoadingReplies(rating.id);
+    final replyError = provider.replyErrorFor(rating.id);
+    final isReplying = _activeReplyRatingId == rating.id;
+    final isOwnRating = currentUid != null && rating.uid == currentUid;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -593,7 +668,7 @@ class _RatingWidgetState extends State<RatingWidget> {
                   minimumSize: const Size(0, 32),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                onPressed: () => _toggleReplyComposer(rating.uid),
+                onPressed: () => _toggleReplyComposer(rating.id),
                 icon: Icon(
                   isReplying
                       ? Icons.close_rounded
@@ -618,6 +693,38 @@ class _RatingWidgetState extends State<RatingWidget> {
                     color: AppColors.muted,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              const Spacer(),
+              // Tombol edit & hapus untuk ulasan milik sendiri
+              if (isOwnRating) ...[
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  tooltip: 'Edit ulasan',
+                  onPressed: _isSubmitting
+                      ? null
+                      : () => _openEditForm(rating),
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    color: AppColors.accent,
+                    size: 18,
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  tooltip: 'Hapus ulasan',
+                  onPressed: _isSubmitting
+                      ? null
+                      : () => _deleteRating(rating.id),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.danger,
+                    size: 18,
                   ),
                 ),
               ],
@@ -652,7 +759,7 @@ class _RatingWidgetState extends State<RatingWidget> {
                   TextButton(
                     onPressed: () => context
                         .read<RatingProvider>()
-                        .loadReplies(widget.wisataId, rating.uid),
+                        .loadReplies(widget.wisataId, rating.id),
                     child: const Text(
                       'Muat Ulang',
                       style: TextStyle(fontSize: 12),
@@ -676,14 +783,109 @@ class _RatingWidgetState extends State<RatingWidget> {
                   ...replies.map(
                     (reply) => _buildReplyItem(
                       reply: reply,
-                      ratingUid: rating.uid,
+                      ratingId: rating.id,
                       currentUid: currentUid,
                     ),
                   ),
-                  if (isReplying) _buildReplyComposer(rating.uid),
+                  if (isReplying) _buildReplyComposer(rating.id),
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  /// Membangun form "Beri Rating" / "Edit Ulasan".
+  Widget _buildReviewForm({
+    required bool isLoggedIn,
+    required double bottomInset,
+  }) {
+    final isEditMode = _editingRatingId != null;
+
+    return Container(
+      key: _formScrollKey,
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isEditMode ? 'Edit Ulasan' : 'Tulis Ulasan Baru',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: _isSubmitting ? null : _closeForm,
+                tooltip: 'Tutup form',
+                icon: const Icon(Icons.close_rounded, size: 20),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 2,
+            children: List.generate(5, (index) {
+              final value = index + 1;
+              return IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: _isSubmitting
+                    ? null
+                    : () => setState(() => _selectedRating = value),
+                icon: Icon(
+                  value <= _selectedRating
+                      ? Icons.star_rounded
+                      : Icons.star_border_rounded,
+                  color: AppColors.star,
+                  size: 32,
+                ),
+              );
+            }),
+          ),
+          Text(
+            '$_selectedRating dari 5 bintang',
+            style: const TextStyle(
+              color: AppColors.muted,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ulasanController,
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+            scrollPadding: EdgeInsets.only(bottom: bottomInset + 120),
+            decoration: const InputDecoration(
+              hintText: 'Tuliskan pengalamanmu mengunjungi tempat ini...',
+              fillColor: AppColors.surface,
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _isSubmitting ? null : _submitRating,
+              child: _isSubmitting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: AppColors.accentText,
+                      ),
+                    )
+                  : Text(isEditMode ? 'Simpan Perubahan' : 'Kirim Ulasan'),
+            ),
+          ),
         ],
       ),
     );
@@ -695,7 +897,6 @@ class _RatingWidgetState extends State<RatingWidget> {
 
     return Consumer<RatingProvider>(
       builder: (context, provider, child) {
-        final ratingSaya = provider.ratingSaya;
         final currentUser = FirebaseAuth.instance.currentUser;
         final isLoggedIn = currentUser != null;
 
@@ -750,110 +951,49 @@ class _RatingWidgetState extends State<RatingWidget> {
 
             const SizedBox(height: 16),
 
-            // Form rating
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: _cardDecoration(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Berikan Penilaianmu',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
+            // Tombol "Beri Rating" atau form ulasan
+            if (!isLoggedIn)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: _cardDecoration(),
+                child: const Text(
+                  'Silakan login untuk memberikan rating dan ulasan.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.muted),
+                ),
+              )
+            else if (_showForm)
+              _buildReviewForm(
+                isLoggedIn: isLoggedIn,
+                bottomInset: bottomInset,
+              )
+            else
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _openNewReviewForm,
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    side: const BorderSide(color: AppColors.accent),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.panel),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  if (!isLoggedIn)
-                    const Text(
-                      'Silakan login untuk memberikan rating dan ulasan.',
-                      style: TextStyle(color: AppColors.muted),
-                    )
-                  else ...[
-                    Wrap(
-                      spacing: 2,
-                      children: List.generate(5, (index) {
-                        final value = index + 1;
-                        return IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _isSubmitting
-                              ? null
-                              : () => setState(() => _selectedRating = value),
-                          icon: Icon(
-                            value <= _selectedRating
-                                ? Icons.star_rounded
-                                : Icons.star_border_rounded,
-                            color: AppColors.star,
-                            size: 32,
-                          ),
-                        );
-                      }),
+                  icon: const Icon(
+                    Icons.rate_review_outlined,
+                    color: AppColors.accent,
+                  ),
+                  label: const Text(
+                    'Beri Rating',
+                    style: TextStyle(
+                      color: AppColors.accent,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
                     ),
-                    Text(
-                      '$_selectedRating dari 5 bintang',
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _ulasanController,
-                      maxLines: 3,
-                      textCapitalization: TextCapitalization.sentences,
-                      scrollPadding: EdgeInsets.only(bottom: bottomInset + 120),
-                      decoration: const InputDecoration(
-                        hintText:
-                            'Tuliskan pengalamanmu mengunjungi tempat ini...',
-                        fillColor: AppColors.surface,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _isSubmitting ? null : _submitRating,
-                        child: _isSubmitting
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: AppColors.accentText,
-                                ),
-                              )
-                            : Text(
-                                ratingSaya == null
-                                    ? 'Kirim Rating'
-                                    : 'Perbarui Rating',
-                              ),
-                      ),
-                    ),
-                    if (ratingSaya != null) ...[
-                      const SizedBox(height: 6),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: _isSubmitting ? null : _deleteRating,
-                          icon: const Icon(
-                            Icons.delete_outline_rounded,
-                            color: AppColors.danger,
-                            size: 18,
-                          ),
-                          label: const Text(
-                            'Hapus Rating Saya',
-                            style: TextStyle(color: AppColors.danger),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ],
+                  ),
+                ),
               ),
-            ),
 
             const SizedBox(height: 20),
 

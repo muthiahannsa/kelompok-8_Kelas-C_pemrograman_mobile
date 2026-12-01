@@ -20,7 +20,7 @@ class ProfileScreen extends StatelessWidget {
           'Keluar dari akun?',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
-        content: const Text('Kamu akan keluar dari Wisata Nusantara. Yakin?'),
+        content: const Text('Kamu akan keluar dari NURA. Yakin?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -192,6 +192,53 @@ class ProfileScreen extends StatelessWidget {
               iconColor: AppColors.danger,
               labelColor: AppColors.danger,
               onTap: () => _logout(context),
+            ),
+
+            const SizedBox(height: 28),
+
+            // Informasi aplikasi minimalis
+            Center(
+              child: Column(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.accent.withValues(alpha: 0.14),
+                      border: Border.all(
+                        color: AppColors.accent.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    padding: const EdgeInsets.all(4),
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/images/nura_logo.png',
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'NURA',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: AppColors.accent,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 3,
+                        ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Nuansa Nusantara',
+                    style: TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                      letterSpacing: 1.2,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

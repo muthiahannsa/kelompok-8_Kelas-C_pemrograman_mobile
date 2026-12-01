@@ -525,11 +525,13 @@ class _BerandaHeader extends StatelessWidget {
                         ),
                       ),
                       alignment: Alignment.center,
-                      child: Text(
-                        userName[0].toUpperCase(),
-                        style: textTheme.titleMedium?.copyWith(
-                          color: AppColors.accent,
-                          fontWeight: FontWeight.w700,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: ClipOval(
+                          child: Image.asset(
+                            'assets/images/nura_logo.png',
+                            fit: BoxFit.contain,
+                          ),
                         ),
                       ),
                     ),
@@ -621,7 +623,28 @@ class _BerandaHeader extends StatelessWidget {
 
           const SizedBox(height: 22),
 
-          // Subjudul tipis & judul besar dua warna (gaya referensi)
+          // Branding NURA + subjudul jumlah destinasi
+          Text(
+            'NURA',
+            style: textTheme.displaySmall?.copyWith(
+              fontSize: 32,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 3.5,
+              height: 1.05,
+              color: AppColors.accent,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Nuansa Nusantara',
+            style: textTheme.bodySmall?.copyWith(
+              color: AppColors.ink.withValues(alpha: 0.85),
+              fontSize: 13,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 10),
           Text(
             totalDestinasi > 0
                 ? 'Selamat menjelajah • $totalDestinasi destinasi'
@@ -630,25 +653,6 @@ class _BerandaHeader extends StatelessWidget {
               color: AppColors.muted,
               fontSize: 12.5,
               fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 6),
-          RichText(
-            text: TextSpan(
-              style: textTheme.displaySmall?.copyWith(
-                fontSize: 30,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.8,
-                height: 1.15,
-                color: AppColors.ink,
-              ),
-              children: const [
-                TextSpan(text: 'Jelajahi Pesona\n'),
-                TextSpan(
-                  text: 'Wisata Nusantara',
-                  style: TextStyle(color: AppColors.accent),
-                ),
-              ],
             ),
           ),
 
